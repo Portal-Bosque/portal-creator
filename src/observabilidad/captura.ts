@@ -28,8 +28,9 @@ export const CAPTURA = `(function () {
     return false;
   }
   function cerrar() { if (actual) { cola.push(actual); actual = null; } if (cola.length >= 20) mandar(); }
-  function mandar() {
-    clearTimeout(cierre); if (actual) { cola.push(actual); actual = null; }
+  // Un comando queda abierto hasta 3 s sin líneas nuevas; al cerrar la página se manda igual.
+  function mandar(todo) {
+    if (todo === true) { clearTimeout(cierre); if (actual) { cola.push(actual); actual = null; } }
     if (!cola.length) return;
     var lote = cola.splice(0, 50);
     fetch("/api/eventos", { method: "POST", keepalive: true, credentials: "same-origin",
@@ -65,6 +66,6 @@ export const CAPTURA = `(function () {
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", iniciar); else iniciar();
   setInterval(mandar, 5000);
-  addEventListener("pagehide", mandar);
-  document.addEventListener("visibilitychange", function () { if (document.visibilityState === "hidden") mandar(); });
+  addEventListener("pagehide", function () { mandar(true); });
+  document.addEventListener("visibilitychange", function () { if (document.visibilityState === "hidden") mandar(true); });
 })();`;
