@@ -11,6 +11,7 @@ import {
   uniqueIndex,
   index,
 } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 
 /**
  * Esquema de datos. La progresión (qué niveles existen y qué desbloquean) vive en
@@ -87,12 +88,57 @@ export const eventos = pgTable(
     usuarioId: uuid("usuario_id")
       .notNull()
       .references(() => usuarios.id, { onDelete: "cascade" }),
-    tipo: text("tipo").notNull(), // "comando" | "error" | "nivel" | "desafio" | "ai" | "asset" ...
+    // Copiado del usuario para que la vista de la clase no necesite join.
+    claseId: uuid("clase_id").references(() => clases.id, { onDelete: "set null" }),
+    // Cada vez que el chico abre la terminal (para separar sesiones en el replay).
+    sesionId: uuid("sesion_id"),
+    tipo: text("tipo").notNull(), // "comando" | "error" | "sesion" | "nivel" | "desafio" | "ai" | "asset" ...
     nivel: text("nivel"),
+    // Para "comando"/"error": { entrada, lineas: [[clase, texto], ...] } tal como se vio en la terminal.
     datos: jsonb("datos").$type<Record<string, unknown>>().notNull().default({}),
     creadoEn: timestamp("creado_en").notNull().defaultNow(),
   },
-  (t) => [index("eventos_usuario_fecha_idx").on(t.usuarioId, t.creadoEn)],
+  (t) => [
+    index("eventos_usuario_fecha_idx").on(t.usuarioId, t.creadoEn),
+    index("eventos_clase_fecha_idx").on(t.claseId, t.creadoEn),
+    index("eventos_errores_idx").on(t.usuarioId, t.creadoEn).where(sql`${t.tipo} = 'error'`),
+  ],
+);
+
+/** Una fila por chico con lo último que hizo: alimenta la clase en vivo y el aviso de "trabado". */
+export const actividadActual = pgTable(
+  "actividad_actual",
+  {
+    usuarioId: uuid("usuario_id")
+      .primaryKey()
+      .references(() => usuarios.id, { onDelete: "cascade" }),
+    claseId: uuid("clase_id").references(() => clases.id, { onDelete: "set null" }),
+    sesionId: uuid("sesion_id"),
+    nivel: text("nivel"),
+    ultimaActividad: timestamp("ultima_actividad").notNull(),
+    ultimaEntrada: text("ultima_entrada"),
+    ultimoError: text("ultimo_error"),
+    // Comandos seguidos con error, y desde cuándo.
+    rachaErrores: integer("racha_errores").notNull().default(0),
+    erroresDesde: timestamp("errores_desde"),
+  },
+  (t) => [index("actividad_clase_idx").on(t.claseId)],
+);
+
+/** Resumen por chico y por día (hora de Uruguay): el historial sin recorrer los eventos crudos. */
+export const resumenDia = pgTable(
+  "resumen_dia",
+  {
+    usuarioId: uuid("usuario_id")
+      .notNull()
+      .references(() => usuarios.id, { onDelete: "cascade" }),
+    dia: date("dia").notNull(),
+    nivel: text("nivel"),
+    comandos: integer("comandos").notNull().default(0),
+    errores: integer("errores").notNull().default(0),
+    segundosActivos: integer("segundos_activos").notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.usuarioId, t.dia] })],
 );
 
 /** Conversaciones con el asistente (modo comandos y modo AI comparten la misma pantalla). */

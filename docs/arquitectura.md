@@ -109,6 +109,8 @@ El servidor es la fuente de verdad: la terminal solo avisa lo que pasó, y `prog
 | `progreso` | Una fila por chico: nivel actual, puntos, llaves desbloqueadas y `estado` (JSON con contadores y su juego: cajas, reglas de la viborita, forma de la tortuga). |
 | `desafios` | Mejor resultado por desafío (estrellas, comandos usados, intentos). |
 | `eventos` | Bitácora de todo: comandos, errores, subidas de nivel, uso de AI. Sirve para el panel docente y para medir cuánto tarda cada uno. |
+| `actividad_actual` | Una fila por chico con lo último que hizo y su racha de errores. Alimenta la clase en vivo y el aviso de "trabado". |
+| `resumen_dia` | Comandos, errores y tiempo activo por chico y por día (hora de Uruguay). El historial sin recorrer eventos crudos. |
 | `conversaciones` / `mensajes` | Historial del asistente (mensajes del AI SDK como JSON). |
 | `assets` | Cada sprite, sonido o música generado, con su prompt y `version_de` para ver cómo iteró el pedido. |
 | `uso_ai` | Consumo por chico y por día: mensajes, tokens y assets. |
@@ -156,3 +158,12 @@ Estado hoy: ElevenLabs tiene una primera implementación (efectos y música) que
 2. Agregar `SESSION_SECRET` (`openssl rand -base64 32`) y, si se quiere, `AI_MODEL`. En Vercel, el AI Gateway autentica solo; en local hace falta `AI_GATEWAY_API_KEY`.
 3. Las migraciones se aplican solas en cada build (`scripts/migrar.mjs`, antes de `next build`). Si `PRIMER_DOCENTE_USUARIO` y `PRIMER_DOCENTE_PIN` están cargadas y no hay ningún docente, crea el primero.
 4. En local: `vercel env pull .env.local`, `npm install`, `npm run dev` y entrar en http://localhost:3000. Para crear otro docente a mano: `npm run crear-docente -- usuario Nombre 1234 "Clase 1"`.
+
+
+## Observabilidad (panel docente)
+
+- **Captura** (`src/observabilidad/captura.ts`): un script que se inyecta en la terminal y mira lo que aparece en pantalla. Cada línea con el prompt que el chico mandó con Enter abre un evento, y las líneas que contesta la terminal se le suman. La demo inicial no cuenta. Se manda por tandas (cada 5 s o 20 eventos, con keepalive al cerrar) a `POST /api/eventos`.
+- **Registro** (`src/observabilidad/registrar.ts`): valida con zod, hace un insert de varias filas en `eventos` (tipo `comando`, `error` o `sesion`, con `clase_id` copiado) y actualiza `actividad_actual` y `resumen_dia`.
+- **Panel**: `/docente` muestra la clase en vivo (se refresca cada 10 s) con estados ACTIVO, QUIETO (más de 2 min sin escribir), TRABADO (3 o más errores seguidos durante 5 min) y AFUERA, y los errores más comunes del día. `/docente/chico/[usuario]` muestra la terminal del chico tal como la vio, por día, con botón para reproducirla.
+- **Retención**: Vercel Cron llama a `/api/cron/limpiar` todos los días (con `CRON_SECRET`) y borra los eventos de más de 90 días. Los resúmenes quedan.
+- **Volumen esperado**: 300 a 600 eventos por chico por clase, unas 50 a 70 mil filas en todo el taller.

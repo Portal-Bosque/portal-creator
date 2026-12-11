@@ -1,6 +1,7 @@
 import { usuarioActual } from "@/lib/auth/dal";
 import { TORTUGA_HTML } from "@/game/tortuga/html";
 import { leerTortuga } from "@/game/tortuga/sync";
+import { CAPTURA } from "@/observabilidad/captura";
 
 /** Para meter datos dentro de un <script> sin que un "</script>" los corte. */
 const json = (v: unknown) => JSON.stringify(v).replace(/</g, "\\u003c");
@@ -28,6 +29,7 @@ window.__ROL__ = ${json(usuario.rol)};
   addEventListener("pagehide", enviar);
   document.addEventListener("visibilitychange", function () { if (document.visibilityState === "hidden") enviar(); });
 })();
+${CAPTURA}
 </script>`;
 
   return new Response(TORTUGA_HTML.replace("<!--PORTAL_DATOS-->", datos), {
