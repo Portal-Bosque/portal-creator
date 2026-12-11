@@ -6,7 +6,7 @@ import { and, asc, eq } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { NIVELES, nivelPorId } from "@/game/levels";
 import { obtenerProgreso } from "@/game/progression";
-import { RECETA_DIBUJOS } from "@/game/pedidometro";
+import { RECETA_DIBUJOS, RECETA_SONIDOS } from "@/game/pedidometro";
 import { PORTAL_AI } from "@/game/tortuga/portal-ai";
 import { cupoRestante } from "@/ai/limites";
 
@@ -26,11 +26,12 @@ export async function GET(req: Request) {
   const progreso = await obtenerProgreso(usuario.id);
   const nivel = nivelPorId(progreso.nivel);
   const contadores = ((progreso.estado as { contadores?: Record<string, number> }).contadores ?? {});
-  const misSprites = await db()
-    .select({ id: schema.assets.id, url: schema.assets.url, pedido: schema.assets.prompt })
+  const misAssets = await db()
+    .select({ id: schema.assets.id, url: schema.assets.url, pedido: schema.assets.prompt, tipo: schema.assets.tipo })
     .from(schema.assets)
-    .where(and(eq(schema.assets.usuarioId, usuario.id), eq(schema.assets.tipo, "sprite"), eq(schema.assets.estado, "listo")))
+    .where(and(eq(schema.assets.usuarioId, usuario.id), eq(schema.assets.estado, "listo")))
     .orderBy(asc(schema.assets.creadoEn));
+  const deTipo = (t: string) => misAssets.filter((a) => a.tipo === t).map(({ id, url, pedido }) => ({ id, url, pedido }));
   const chispas = await cupoRestante(usuario.id, "mensajes");
   const app = {
     nivel: nivel.id,
@@ -39,10 +40,13 @@ export async function GET(req: Request) {
     desbloqueos: progreso.desbloqueos,
     pedidometro: nivel.ai?.pedidometro ?? null,
     recetaDibujos: RECETA_DIBUJOS,
+    recetaSonidos: RECETA_SONIDOS,
     intro: nivel.intro && !contadores[`intro:${nivel.id}`] ? nivel.intro : null,
     chispas: chispas.quedan,
     chispasMax: chispas.limite,
-    misSprites,
+    misSprites: deTipo("sprite"),
+    misSonidos: deTipo("sonido"),
+    misMusicas: deTipo("musica"),
     vars: { nombre: usuario.nombreVisible },
   };
 

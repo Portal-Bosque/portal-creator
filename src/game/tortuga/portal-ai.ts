@@ -5,6 +5,8 @@
  *   window.__comandoExtra   la tortuga le pasa cada línea; si devuelve una promesa, la maneja PORTAL
  *   window.__contar         la tortuga avisa contadores (reglas_viborita)
  *   window.__sprites        imágenes que la viborita dibuja en vez de cuadraditos
+ *   window.__sonar          la viborita avisa comer/chocar/perder/ganar; si hay sonido propio, suena ese
+ *   window.__alJuego        la viborita avisa abre/cierra/pausa/sigue (para la música de fondo)
  *   window.__alArrancar     se llama cuando termina el arranque de la terminal
  *
  * Los datos del chico y de su nivel llegan en window.__APP__ (lo arma el servidor desde el nivel).
@@ -16,6 +18,12 @@
  *   crear sprite <cómo es>      PORTAL dibuja (herramienta:sprite)
  *   sprites                     los dibujos que hiciste
  *   cargar imagen viborita [n]  usa un dibujo en el juego (también: manzana)
+ *   crear sonido <cómo suena>   PORTAL hace un efecto de sonido (herramienta:sonido)
+ *   crear musica <cómo es>      PORTAL hace una música de fondo (herramienta:musica)
+ *   sonidos                     los sonidos y músicas que hiciste
+ *   escuchar sonido|musica [n]  volver a escuchar uno
+ *   cargar sonido comer|chocar|perder|ganar [n]   usa un sonido en VIBORITA
+ *   cargar musica [n]           música de fondo mientras jugás
  *   portal                      ayuda de estos comandos
  *   ir_nivel <n | id>           solo docentes: saltar de nivel para probar
  */
@@ -92,7 +100,7 @@ export const PORTAL_AI = String.raw`
   // ---------- Pedidómetro (misma lógica que src/game/pedidometro.ts) ----------
   function normalizar(t) {
     return ' ' + t.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
-      .replace(/^\s*(preguntar|crear\s+sprite)\s+/, '').replace(/[^a-z0-9ñ ]+/g, ' ') + ' ';
+      .replace(/^\s*(preguntar|crear\s+(sprite|sonido|musica))\s+/, '').replace(/[^a-z0-9ñ ]+/g, ' ') + ' ';
   }
   function medir(pedido, partes) {
     var t = normalizar(pedido);
@@ -111,6 +119,7 @@ export const PORTAL_AI = String.raw`
       var v = t.entrada.value, partes = null;
       if (/^\s*preguntar\s/i.test(v) && A.pedidometro) partes = A.pedidometro;
       else if (/^\s*crear\s+sprite\s/i.test(v) && tiene('herramienta:sprite')) partes = A.recetaDibujos;
+      else if (/^\s*crear\s+(sonido|musica|música)\s/i.test(v) && (tiene('herramienta:sonido') || tiene('herramienta:musica'))) partes = A.recetaSonidos;
       if (!partes) { metro.style.display = 'none'; return; }
       var m = medir(v, partes);
       metro.style.display = 'flex';
@@ -152,6 +161,107 @@ export const PORTAL_AI = String.raw`
     T().dibujarJuego();
   }
   function lista() { return A.misSprites; }
+
+
+  // ---------- Sonidos y música ----------
+  var EVENTOS = ['comer', 'chocar', 'perder', 'ganar'];
+  var cacheAudio = {};
+  var musica = null;
+  function misSonidos() { return A.misSonidos || (A.misSonidos = []); }
+  function misMusicas() { return A.misMusicas || (A.misMusicas = []); }
+  function silencio() { return T().extra.sonido === false; } // "sonido no" apaga todo
+  function tocar(url, volumen) {
+    if (!url) return false;
+    try {
+      var a = cacheAudio[url] || (cacheAudio[url] = new Audio(url));
+      a.volume = volumen || 0.8; a.currentTime = 0;
+      var pr = a.play(); if (pr && pr.catch) pr.catch(function () {});
+      return true;
+    } catch (e) { return false; }
+  }
+  window.__sonar = function (evento) {
+    var s = (T().extra.sonidos) || {};
+    if (!s[evento] || silencio()) return false;
+    return tocar(s[evento], 0.8);
+  };
+  window.__alJuego = function (que) {
+    var url = T().extra.musica;
+    if (que === 'cierra' || que === 'pausa' || !url || silencio()) { if (musica) musica.pause(); return; }
+    if (!musica || musica.dataset.url !== url) { if (musica) musica.pause(); musica = new Audio(url); musica.loop = true; musica.volume = 0.35; musica.dataset.url = url; }
+    var pr = musica.play(); if (pr && pr.catch) pr.catch(function () {});
+  };
+  function filaAudio(tipo, i, a) {
+    var t = T(), cmd = 'escuchar ' + tipo + ' ' + (i + 1);
+    t.decirHTML('<div>' + t.chip(cmd) + ' ▶ #' + (i + 1) + ' · ' + t.esc(a.pedido) + '</div>', 'portal');
+  }
+  async function crearAudio(tipo, pedido) {
+    var t = T(), esMusica = tipo === 'musica';
+    if (!tiene('herramienta:' + tipo)) { await portal(esMusica ? 'Todavía no sé hacer música. Seguí avanzando y vas a ver.' : 'Todavía no sé hacer sonidos. Seguí avanzando y vas a ver.'); return; }
+    if (!pedido) { pista(esMusica ? 'Contame cómo es: [[crear musica alegre y rapida, retro de 8 bits]]' : 'Contame cómo suena: [[crear sonido un mordisco corto y gracioso, agudo]]'); return; }
+    var m = medir(pedido, esMusica ? A.recetaSonidos.filter(function (p) { return p.id !== 'que'; }) : A.recetaSonidos);
+    if (m.faltan.length >= 2) {
+      tarjeta('PEDIDÓMETRO', [m.partes.map(function (x) { return (x.on ? '■ ' : '□ ') + x.p.etiqueta; }).join('   ')]);
+      await portal('Un sonido no se ve, así que lo tenés que describir bien. ' + m.faltan[0].pregunta);
+      pista('Volvé a escribir el pedido con más detalles. Tip: flecha arriba trae lo que escribiste.');
+      return;
+    }
+    var lista_ = esMusica ? misMusicas() : misSonidos();
+    var anterior = lista_[lista_.length - 1];
+    var base = esMusica ? 'PORTAL está componiendo' : 'PORTAL está grabando';
+    var esperando = t.decir(base, 'portal'); var pts = 0;
+    var iv = setInterval(function () { esperando.textContent = base + '.'.repeat(1 + (pts++ % 3)); }, 400);
+    var r = await api('/api/assets', { tipo: tipo, prompt: pedido.slice(0, 300), versionDe: anterior ? anterior.id : undefined });
+    clearInterval(iv); esperando.remove();
+    if (!r.ok || !r.url) { await portal(r.mensaje || 'No me salió. Probá de nuevo.'); return; }
+    lista_.push({ id: r.id, url: r.url, pedido: pedido });
+    var n = lista_.length;
+    filaAudio(tipo, n - 1, lista_[n - 1]);
+    if (!silencio()) tocar(r.url, esMusica ? 0.5 : 0.8);
+    if (anterior) {
+      contar('assets_iterados');
+      await portal('¿Cuál te gusta más, el #' + (n - 1) + ' o el #' + n + '? ¿Qué cambió por lo que pediste distinto?');
+      t.decirHTML(t.chip('escuchar ' + tipo + ' ' + (n - 1)) + '   ' + t.chip('escuchar ' + tipo + ' ' + n), 'portal');
+    } else await portal('¡Listo! ¿Suena como lo imaginaste? Si no, cambiá UNA cosa del pedido y probá de nuevo.');
+    if (esMusica) pista('Para ponerla de fondo en tu juego: [[cargar musica]]');
+    else pista('Para usarlo en tu juego: [[cargar sonido comer]] (también chocar, perder o ganar)');
+  }
+  async function cargarAudio(args) {
+    var t = T(), ex = t.extra;
+    if (args[0] === 'musica' || args[0] === 'música') {
+      var nm = Number(args[1]) || misMusicas().length, mu = misMusicas()[nm - 1];
+      if (!mu) { await portal('Todavía no hay una música #' + nm + '. Creá una con crear musica.'); return; }
+      var nueva = !ex.musica; ex.musica = mu.url; t.guardar();
+      if (nueva) contar('sonidos_en_juego');
+      t.decir('Tu juego ahora tiene de fondo la música #' + nm + '.', 'ok');
+      if (t.V) window.__alJuego('abre'); else pista('Abrí el juego para escucharla: [[juego viborita]]');
+      return;
+    }
+    var ev = args[1], n = Number(args[2]) || misSonidos().length;
+    if (EVENTOS.indexOf(ev) < 0) { pista('¿Cuándo tiene que sonar? [[cargar sonido comer]] [[cargar sonido chocar]] [[cargar sonido perder]] [[cargar sonido ganar]]'); return; }
+    var so = misSonidos()[n - 1];
+    if (!so) { await portal('Todavía no hay un sonido #' + n + '. Creá uno con crear sonido.'); return; }
+    ex.sonidos = ex.sonidos || {};
+    var primera = !ex.sonidos[ev]; ex.sonidos[ev] = so.url; t.guardar();
+    if (primera) contar('sonidos_en_juego');
+    var cuando = { comer: 'cuando come una manzana', chocar: 'cuando choca', perder: 'cuando pierde una vida', ganar: 'cada 10 puntos' }[ev];
+    t.decir('Ahora suena el sonido #' + n + ' ' + cuando + '.', 'ok');
+    if (!t.V) pista('Abrí el juego para probarlo: [[juego viborita]]');
+  }
+  function listarAudios() {
+    var t = T();
+    if (!misSonidos().length && !misMusicas().length) { t.decir('Todavía no hiciste sonidos.', 'tenue'); return; }
+    if (misSonidos().length) { t.decir('SONIDOS:', 'descubre'); misSonidos().forEach(function (a, i) { filaAudio('sonido', i, a); }); }
+    if (misMusicas().length) { t.decir('MÚSICAS:', 'descubre'); misMusicas().forEach(function (a, i) { filaAudio('musica', i, a); }); }
+    var ex = t.extra, s = ex.sonidos || {};
+    var puestos = EVENTOS.filter(function (e) { return s[e]; });
+    if (puestos.length || ex.musica) t.decir('En tu juego: ' + puestos.join(', ') + (ex.musica ? (puestos.length ? ' y ' : '') + 'música de fondo' : ''), 'tenue');
+  }
+  function escuchar(args) {
+    var esMusica = args[0] === 'musica' || args[0] === 'música';
+    var l = esMusica ? misMusicas() : misSonidos(), n = Number(args[1]) || l.length, a = l[n - 1];
+    if (!a) { T().decir('No hay ' + (esMusica ? 'una música' : 'un sonido') + ' #' + n + '.', 'tenue'); return; }
+    tocar(a.url, esMusica ? 0.5 : 0.8);
+  }
 
   // ---------- Comandos ----------
   async function preguntar(pedido) {
@@ -252,6 +362,15 @@ export const PORTAL_AI = String.raw`
       filas.push(['sprites', 'tus dibujos']);
       filas.push(['cargar imagen viborita', 'usá tu último dibujo en el juego']);
     }
+    if (tiene('herramienta:sonido')) {
+      filas.push(['crear sonido un mordisco corto y gracioso, agudo', 'PORTAL hace un sonido']);
+      filas.push(['sonidos', 'tus sonidos y músicas']);
+      filas.push(['cargar sonido comer', 'que suene al comer (también chocar, perder, ganar)']);
+    }
+    if (tiene('herramienta:musica')) {
+      filas.push(['crear musica alegre y rapida, retro de 8 bits', 'PORTAL hace una música']);
+      filas.push(['cargar musica', 'música de fondo en tu juego']);
+    }
     if (A.rol === 'docente') filas.push(['ir_nivel 8', 'docente: saltar a un nivel (0 a ' + (A.niveles - 1) + ')']);
     if (!filas.length) { t.decir('PORTAL todavía está dormida.', 'tenue'); return; }
     t.decir('COMANDOS DE PORTAL:', 'descubre');
@@ -274,6 +393,10 @@ export const PORTAL_AI = String.raw`
     if (cmd === 'predigo') return predigo(resto);
     if (cmd === 'chispas') { T().decir(barraChispas(), 'portal'); return Promise.resolve(); }
     if (cmd === 'crear' && /^sprite\b/i.test(resto)) return crearSprite(resto.replace(/^sprite\s*/i, ''));
+    if (cmd === 'crear' && /^sonido\b/i.test(resto)) return crearAudio('sonido', resto.replace(/^sonido\s*/i, ''));
+    if (cmd === 'crear' && /^m[uú]sica\b/i.test(resto)) return crearAudio('musica', resto.replace(/^m[uú]sica\s*/i, ''));
+    if (cmd === 'sonidos' || cmd === 'musicas') { listarAudios(); return Promise.resolve(); }
+    if (cmd === 'escuchar') { escuchar(args); return Promise.resolve(); }
     if (cmd === 'sprites') {
       var t = T();
       if (!lista().length) { t.decir('Todavía no hiciste dibujos.', 'tenue'); return Promise.resolve(); }
@@ -283,6 +406,7 @@ export const PORTAL_AI = String.raw`
       });
       return Promise.resolve();
     }
+    if (cmd === 'cargar' && /^(sonido|musica|música)$/.test(args[0])) return cargarAudio(args);
     if (cmd === 'cargar') return cargarEnJuego(args);
     return null;
   };

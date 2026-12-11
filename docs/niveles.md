@@ -119,12 +119,13 @@ Prototipo navegable de toda la introducción, con notas de diseño por escena: [
 Todo el recorrido se juega en la Terminal Tortuga (`src/game/tortuga/terminal.html`, que la app sirve en `/jugar/tortuga`). Cuando el chico tiene `modo:ai`, se le suma PORTAL ahí mismo con `src/game/tortuga/portal-ai.ts`, que lee la definición del nivel:
 - reproduce la `intro` la primera vez (y guarda el contador `intro:<id>` para no repetirla);
 - `preguntar` va a `/api/portal`, que devuelve la propuesta o la repregunta como tarjetas;
-- el pedidómetro se prende mientras el chico escribe `preguntar ...` o `crear sprite ...`;
+- el pedidómetro se prende mientras el chico escribe `preguntar ...`, `crear sprite ...` o `crear sonido ...` (receta `RECETA_SONIDOS`: QUÉ ES, CÓMO SUENA, CUÁNTO DURA);
 - `predigo 1` anota la predicción y suma el contador `predicciones`;
-- `crear sprite ...` dibuja con el AI Gateway (`AI_IMAGE_MODEL`), y `cargar imagen viborita` o `manzana` lo pone en el juego.
+- `crear sprite ...` dibuja con el AI Gateway (`AI_IMAGE_MODEL`), y `cargar imagen viborita` o `manzana` lo pone en el juego;
+- `crear sonido ...` y `crear musica ...` usan ElevenLabs por el AI Gateway (`AI_SONIDO_MODEL`, `AI_MUSICA_MODEL`). `cargar sonido comer|chocar|perder|ganar` engancha un sonido a un momento de VIBORITA (cada momento nuevo suma `sonidos_en_juego`), `cargar musica` la pone de fondo, `sonidos` lista todo y `escuchar sonido 2` repite uno. Desde el segundo intento PORTAL pregunta cuál suena mejor y suma `assets_iterados`.
 
 Los docentes pueden saltar de nivel para probar con `ir_nivel 8` (o el id del nivel).
 
-Falta: comparar sola la predicción con lo que pasó al jugar, y usar `detective` (nivel 7) y los sonidos (nivel 9) desde la terminal.
+Falta: comparar sola la predicción con lo que pasó al jugar, y usar `detective` (nivel 7) desde la terminal.
 
 Los niveles 0 a 5 corren con los desafíos propios de la tortuga. Cada uno dice con `nivelTortuga` a qué nivel de la tortuga corresponde. Al escribir reglas en la viborita, la terminal suma el contador `reglas_viborita`, que es lo que abre el nivel 6.

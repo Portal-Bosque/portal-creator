@@ -15,7 +15,7 @@ El progreso de cada chico se guarda en la base de datos.
 | AI | **AI SDK 7** + **Vercel AI Gateway** | Una sola key (o OIDC en Vercel) para Claude y cualquier otro modelo. Se cambia de modelo con la variable `AI_MODEL`. |
 | Archivos generados | **Vercel Blob** | Donde quedan los PNG y MP3 que generan los chicos. |
 | Sesión | Cookie `httpOnly` firmada con **jose** (JWT HS256) | Simple, sin servicio externo. Ver "Login" abajo. |
-| Assets | Sprites: modelo de imágenes del **AI Gateway** (`AI_IMAGE_MODEL`, por defecto `openai/gpt-image-2`). Sonidos y música: ElevenLabs (y Suno si sale su API). SpriteCook queda como alternativa futura para sprites. | Detrás de una interfaz común, cada uno se prende con su API key. |
+| Assets | Sprites: modelo de imágenes del **AI Gateway** (`AI_IMAGE_MODEL`, por defecto `openai/gpt-image-2`). Sonidos y música: ElevenLabs a través del **AI Gateway** (`elevenlabs/sound-effects-v2`, `elevenlabs/music-v2.5`). SpriteCook queda como alternativa futura para sprites. | Detrás de una interfaz común, cada uno se prende con su API key. |
 
 ## Mapa del código
 
@@ -152,7 +152,7 @@ Las **tools** que ve la AI las elige el nivel (`ai.herramientas`), y las que gen
 
 Cada proveedor implementa `ProveedorAssets` (`generar`, y `consultar` para los trabajos largos). `proveedores/index.ts` define el orden de preferencia por tipo. Si a un proveedor le falta la key, queda apagado y la AI no ofrece esa herramienta. Así se puede arrancar con uno solo y sumar los demás después.
 
-Estado hoy: los sprites salen del AI Gateway (`proveedores/gateway.ts`), con el modelo de `AI_IMAGE_MODEL` (por defecto `openai/gpt-image-2`); se apaga con `AI_SPRITES=no`. Es el único proveedor de sprites que funciona. SpriteCook es un esqueleto: queda apagado aunque se cargue `SPRITECOOK_API_KEY`, hasta que alguien termine la integración (T7) y cambie su `configurado()`. ElevenLabs tiene una primera implementación (efectos y música) que hay que verificar contra su documentación actual. Suno es un esqueleto. Suno no tenía API pública oficial la última vez que se revisó; si sigue así, la música sale por ElevenLabs.
+Estado hoy: los sprites salen del AI Gateway (`proveedores/gateway.ts`), con el modelo de `AI_IMAGE_MODEL` (por defecto `openai/gpt-image-2`); se apaga con `AI_SPRITES=no`. Es el único proveedor de sprites que funciona. SpriteCook es un esqueleto: queda apagado aunque se cargue `SPRITECOOK_API_KEY`, hasta que alguien termine la integración (T7) y cambie su `configurado()`. Los sonidos y la música también salen del AI Gateway (`proveedores/gateway-audio.ts`, modelos ElevenLabs `elevenlabs/sound-effects-v2` y `elevenlabs/music-v2.5`, cambiables con `AI_SONIDO_MODEL` y `AI_MUSICA_MODEL`; se apaga con `AI_AUDIO=no`). La integración directa con ElevenLabs (`ELEVENLABS_API_KEY`) queda de respaldo y está sin verificar. Suno es un esqueleto. Suno no tenía API pública oficial la última vez que se revisó; si sigue así, la música sale por ElevenLabs.
 
 ## Costos y límites
 

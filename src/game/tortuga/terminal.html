@@ -896,8 +896,10 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1
         V.manzanas = V.manzanas.filter(m => !(m.x === V.cuerpo[0].x && m.y === V.cuerpo[0].y));
         ponerManzana(); return;
       case 'fin_del_juego': V.fin = true; return;
-      case 'bip': tono([[988, .05]]); return;
-      case 'pausa': V.pausa = !V.pausa; decir(V.pausa ? 'Juego en pausa. Escribí pausa o apretá ESC para seguir.' : 'Seguimos.', 'tenue'); dibujarJuego(); return;
+      case 'bip':
+        if (V && V.sens.come_manzana && window.__sonar && window.__sonar('comer')) { V.sonoComer = true; return; }
+        tono([[988, .05]]); return;
+      case 'pausa': V.pausa = !V.pausa; window.__alJuego && window.__alJuego(V.pausa ? 'pausa' : 'sigue'); decir(V.pausa ? 'Juego en pausa. Escribí pausa o apretá ESC para seguir.' : 'Seguimos.', 'tenue'); dibujarJuego(); return;
       case 'salir': return salirJuego();
       case 'avanzar': stats.movs++; return mover(num(ev(s.a[0]), n));
       case 'retroceder': stats.movs++; return mover(-num(ev(s.a[0]), n));
@@ -1045,12 +1047,14 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1
     decir('Mové la viborita con las FLECHAS. Mientras jugás, podés escribir comandos.', 'ok');
     decirHTML(`Mirá cómo está hecho el juego: ${chip('reglas')}   Cambiá una caja: ${chip('velocidad = 12')}`, 'descubre');
     pintarEstado(); dibujarJuego();
+    window.__alJuego && window.__alJuego('abre');
     const yo = ++turnoJuego;
     bucleJuego(yo);
   }
   function salirJuego(silencio) {
     if (!V) return;
     turnoJuego++; V = null;
+    window.__alJuego && window.__alJuego('cierra');
     for (const k of JV) vars.delete(k);
     for (const c of [lienzo, capa, guia]) c.hidden = false;
     juegoCv.hidden = true;
@@ -1092,7 +1096,8 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1
     V.cuerpo.unshift({ x: nx, y: ny });
     const come = V.manzanas.some(m => m.x === nx && m.y === ny);
     V.sens = { come_manzana: come, choca_pared: pared, choca_cola: cola };
-    V.perdio = false;
+    V.perdio = false; V.sonoComer = false;
+    const puntajeAntes = numJ('puntaje', 0);
     const respaldo = JSON.stringify(stats);
     for (let i = 0; i < V.reglas.length; i++) {
       enRegla = true;
@@ -1114,8 +1119,12 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1
     if (!V) return;
     const largo = Math.max(1, Math.min(N * N, Math.floor(numJ('largo', 3))));
     while (V.cuerpo.length > largo) V.cuerpo.pop();
-    if (V.fin) { tono([[523, .15], [392, .15], [262, .4]]); decir(`FIN DEL JUEGO. Puntaje: ${fmt(vars.get('puntaje'))}. Apretá una flecha para jugar de nuevo.`, 'descubre'); }
-    else if (V.perdio) { tono([[220, .2]]); vars.set('largo', 3); viboritaAlCentro(); }
+    const sonar = (e) => !!(window.__sonar && window.__sonar(e));
+    if (come && !V.sonoComer) sonar('comer');
+    if ((pared || cola) && !V.fin && !V.perdio) sonar('chocar');
+    if (Math.floor(numJ('puntaje', 0) / 10) > Math.floor(puntajeAntes / 10)) sonar('ganar');
+    if (V.fin) { if (!sonar('perder')) tono([[523, .15], [392, .15], [262, .4]]); decir(`FIN DEL JUEGO. Puntaje: ${fmt(vars.get('puntaje'))}. Apretá una flecha para jugar de nuevo.`, 'descubre'); }
+    else if (V.perdio) { if (!sonar('perder')) tono([[220, .2]]); vars.set('largo', 3); viboritaAlCentro(); }
     V.sens = {};
     pintarEstado();
   }
@@ -1259,7 +1268,7 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1
   document.addEventListener('keydown', e => {
     if (V && e.key.startsWith('Arrow')) { e.preventDefault(); girarViborita(e.key); dibujarJuego(); return; }
     if (e.key === 'Escape' && corriendo) { parar = true; return; }
-    if (e.key === 'Escape' && V && !V.fin) { V.pausa = !V.pausa; dibujarJuego(); return; }
+    if (e.key === 'Escape' && V && !V.fin) { V.pausa = !V.pausa; window.__alJuego && window.__alJuego(V.pausa ? 'pausa' : 'sigue'); dibujarJuego(); return; }
     if (e.key === 'F1') { e.preventDefault(); if (!corriendo) correr('ayuda'); entrada.focus(); }
     if (e.key === 'F2') { e.preventDefault(); if (!corriendo) correr('limpiar'); entrada.focus(); }
   });
