@@ -1,4 +1,4 @@
-// Genera src/game/tortuga/html.ts a partir de terminal-tortuga/index.html.
+// Genera src/game/tortuga/html.ts a partir de src/game/tortuga/terminal.html.
 // La terminal original sigue siendo la fuente: se edita ahí y se corre `npm run tortuga`.
 // Cambios que se le aplican para la app:
 //  - el progreso se carga de window.__ESTADO__ (lo inyecta el servidor) en vez de localStorage,
@@ -6,7 +6,7 @@
 //  - `desbloquear` y `reiniciar` solo existen para docentes.
 import { readFileSync, writeFileSync } from "node:fs";
 
-let html = readFileSync("terminal-tortuga/index.html", "utf8");
+let html = readFileSync("src/game/tortuga/terminal.html", "utf8");
 
 function reemplazar(viejo, nuevo) {
   if (!html.includes(viejo)) throw new Error(`No encontré en la terminal: ${viejo.slice(0, 80)}`);
@@ -29,7 +29,7 @@ reemplazar("<script>", "<!--PORTAL_DATOS-->\n<script>");
 
 writeFileSync(
   "src/game/tortuga/html.ts",
-  "// ARCHIVO GENERADO por scripts/generar-tortuga.mjs desde terminal-tortuga/index.html. No editar a mano.\n" +
+  "// ARCHIVO GENERADO por scripts/generar-tortuga.mjs desde src/game/tortuga/terminal.html. No editar a mano.\n" +
     `export const TORTUGA_HTML = ${JSON.stringify(html)};\n`,
 );
 console.log("tortuga: src/game/tortuga/html.ts generado.");
