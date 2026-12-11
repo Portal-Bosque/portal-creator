@@ -46,15 +46,18 @@ src/
   game/
     niveles/catalogo/      ★ Un archivo por nivel: qué enseña, qué desbloquea, cómo se pasa, su intro y su AI
     recorridos/            ★ Versiones del juego: qué niveles y en qué orden (ver docs/niveles.md)
+    desafios/catalogo/     ★ Un archivo por desafío de figura (cuadrado, estrella...)
     guion/                 Intros fijas (como la aparición de PORTAL) y el motor que las recorre
     pedidometro.ts         ★ Partes de un buen pedido (QUÉ, CUÁNDO, CUÁNTO)
     levels.ts              El recorrido activo para el resto de la app
-    progression.ts         Aplica eventos, sube de nivel, comando docente desbloquearHasta()
+    progression.ts         Aplica eventos y revisarNivel(): el único que decide subir de nivel
     eventos.ts             Tipos de eventos que manda la terminal
-    tortuga/terminal.html  ★ La Terminal Tortuga (fuente). Después de editarla: npm run tortuga
+    tortuga/terminal.html  ★ El engine: terminal, tortuga y VIBORITA, sin niveles adentro. Después de editarla: npm run tortuga
+    tortuga/datos.ts       Arma, desde los niveles y desafíos, lo que el engine necesita saber
+    tortuga/comandos.ts    Comandos y premios que existen en el engine (los usa el validador)
     tortuga/html.ts        Generado desde terminal.html. No se edita a mano
     tortuga/portal-ai.ts   ★ PORTAL dentro de la tortuga: preguntar, predigo, crear sprite...
-    tortuga/sync.ts        Traduce el nivel de la tortuga (0-5) al recorrido
+    tortuga/sync.ts        Guarda el estado de la tortuga y revisa si sube de nivel
   ai/
     prompts/base.ts        ★ System prompt base: tono, pedagogía y seguridad para chicos
     prompts/modos.ts       ★ Instrucciones por modo (preguntar, detective, assets, libre)

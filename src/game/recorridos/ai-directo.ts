@@ -9,7 +9,10 @@ export default definirRecorrido({
   id: "ai-directo",
   titulo: "Clase suelta: directo a la AI",
   descripcion: "Para una sola clase o chicos que ya saben programar: viborita con 1 regla propia, PORTAL y dibujos.",
-  llavesIniciales: ["cmd:ayuda", "cmd:pista", "cmd:limpiar", "cmd:caja", "cmd:si"],
+  llavesIniciales: [
+    "cmd:ayuda", "cmd:pista", "cmd:limpiar", "cmd:avanzar", "cmd:retroceder", "cmd:derecha", "cmd:izquierda",
+    "cmd:color", "cmd:repetir", "cmd:variable", "cmd:variables", "cmd:si", "cmd:sonido",
+  ],
   niveles: [
     { id: "n5-viborita", ajustes: { objetivo: "Escribí 1 regla propia para la viborita.", paraPasar: [{ tipo: "contador", nombre: "reglas_viborita", minimo: 1 }] } },
     { id: "n6-preguntar", ajustes: { paraPasar: [{ tipo: "contador", nombre: "predicciones", minimo: 2 }] } },

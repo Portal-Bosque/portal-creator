@@ -5,7 +5,6 @@ import type { Progreso } from "@/db/schema";
 import type { EventoJuego } from "./eventos";
 import { NIVEL_INICIAL, llavesHasta, nivelPorId, siguienteNivel, type Condicion } from "./levels";
 
-
 type Contadores = Record<string, number>;
 
 export async function obtenerProgreso(usuarioId: string): Promise<Progreso> {
@@ -48,33 +47,60 @@ export async function registrarEvento(usuarioId: string, evento: EventoJuego) {
   }
 
   await db().insert(schema.eventos).values({ usuarioId, tipo: evento.tipo, nivel: p.nivel, datos: evento });
+  await db()
+    .update(schema.progreso)
+    .set({ estado: { ...estado, contadores }, actualizadoEn: new Date() })
+    .where(eq(schema.progreso.usuarioId, usuarioId));
+  return revisarNivel(usuarioId);
+}
 
-  const cumplido = await cumpleCondiciones(usuarioId, nivelPorId(p.nivel).paraPasar, contadores);
+/**
+ * Mira si el chico cumple lo que pide su nivel y, si es así, lo sube (puede subir varios seguidos).
+ * Es el único lugar que decide subir de nivel: lo llaman los eventos (/api/progreso) y el guardado de
+ * la tortuga (/api/tortuga). `recargar` avisa si el nivel nuevo trae algo que la terminal solo
+ * agarra recargando (una intro, PORTAL, herramientas...).
+ */
+export async function revisarNivel(usuarioId: string) {
+  const p = await obtenerProgreso(usuarioId);
+  const estado = (p.estado ?? {}) as { contadores?: Contadores; tortuga?: { stats?: Record<string, unknown> } };
+  const contadores = estado.contadores ?? {};
+  const stats = estado.tortuga?.stats ?? {};
   let nivel = p.nivel;
   let puntos = p.puntos;
   let desbloqueos = p.desbloqueos;
   let subio: string | null = null;
+  let recargar = false;
 
-  const sig = siguienteNivel(p.nivel);
-  if (cumplido && sig) {
-    puntos += nivelPorId(p.nivel).puntosAlPasar;
-    nivel = sig.id;
+  for (let vuelta = 0; vuelta < 20; vuelta++) {
+    const sig = siguienteNivel(nivel);
+    if (!sig || !(await cumpleCondiciones(usuarioId, nivelPorId(nivel).paraPasar, contadores, stats))) break;
+    puntos += nivelPorId(nivel).puntosAlPasar;
+    await db().insert(schema.eventos).values({ usuarioId, tipo: "nivel", nivel: sig.id, datos: { desde: nivel } });
     desbloqueos = Array.from(new Set([...desbloqueos, ...sig.desbloquea]));
+    recargar ||= Boolean(sig.intro) || sig.desbloquea.some((l) => !l.startsWith("cmd:") && !l.startsWith("premio:"));
+    nivel = sig.id;
     subio = sig.id;
-    await db().insert(schema.eventos).values({ usuarioId, tipo: "nivel", nivel: sig.id, datos: { desde: p.nivel } });
   }
 
-  await db()
-    .update(schema.progreso)
-    .set({ nivel, puntos, desbloqueos, estado: { ...estado, contadores }, actualizadoEn: new Date() })
-    .where(eq(schema.progreso.usuarioId, usuarioId));
-
-  return { nivel, puntos, desbloqueos, subio };
+  if (subio) {
+    await db()
+      .update(schema.progreso)
+      .set({ nivel, puntos, desbloqueos, actualizadoEn: new Date() })
+      .where(eq(schema.progreso.usuarioId, usuarioId));
+  }
+  return { nivel, puntos, desbloqueos, subio, recargar };
 }
 
-async function cumpleCondiciones(usuarioId: string, conds: Condicion[], contadores: Contadores) {
+/** Valor de una medida de la terminal (las listas cuentan por su largo). */
+function medida(stats: Record<string, unknown>, nombre: string) {
+  const v = stats[nombre];
+  return Array.isArray(v) ? v.length : typeof v === "number" ? v : 0;
+}
+
+async function cumpleCondiciones(usuarioId: string, conds: Condicion[], contadores: Contadores, stats: Record<string, unknown>) {
   if (conds.length === 0) return false; // último nivel
   for (const c of conds) {
+    if (c.tipo === "medida" && medida(stats, c.medida) < c.minimo) return false;
     if (c.tipo === "contador" && (contadores[c.nombre] ?? 0) < c.minimo) return false;
     if (c.tipo === "desafio") {
       const [d] = await db()

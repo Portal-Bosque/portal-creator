@@ -8,6 +8,7 @@ import { NIVELES, nivelPorId } from "@/game/levels";
 import { obtenerProgreso } from "@/game/progression";
 import { RECETA_DIBUJOS, RECETA_SONIDOS } from "@/game/pedidometro";
 import { PORTAL_AI } from "@/game/tortuga/portal-ai";
+import { datosTortuga } from "@/game/tortuga/datos";
 import { cupoRestante } from "@/ai/limites";
 
 /** Para meter datos dentro de un <script> sin que un "</script>" los corte. */
@@ -33,6 +34,14 @@ export async function GET(req: Request) {
     .orderBy(asc(schema.assets.creadoEn));
   const deTipo = (t: string) => misAssets.filter((a) => a.tipo === t).map(({ id, url, pedido }) => ({ id, url, pedido }));
   const chispas = await cupoRestante(usuario.id, "mensajes");
+  // El engine no tiene niveles adentro: le pasamos los del recorrido, armados desde los datos.
+  const idx = NIVELES.findIndex((n) => n.id === progreso.nivel);
+  const nivelesTortuga = idx >= 0 ? NIVELES : [nivel];
+  const datosNiveles = datosTortuga(nivelesTortuga, {
+    comandosExtra: progreso.desbloqueos.filter((l) => l.startsWith("cmd:")).map((l) => l.slice(4)),
+    contadores,
+  });
+  const estadoTortuga = { ...(estado ?? { d: [], stats: {}, extra: {} }), nivel: Math.max(0, idx) };
   const app = {
     nivel: nivel.id,
     niveles: NIVELES.length,
@@ -51,7 +60,8 @@ export async function GET(req: Request) {
   };
 
   const datos = `<script>
-window.__ESTADO__ = ${json(estado)};
+window.__ESTADO__ = ${json(estadoTortuga)};
+window.__TORTUGA_DATOS__ = ${json(datosNiveles)};
 window.__ROL__ = ${json(usuario.rol)};
 window.__APP__ = ${json(app)};
 (function () {
@@ -62,6 +72,24 @@ window.__APP__ = ${json(app)};
     fetch("/api/tortuga", { method: "POST", body: cuerpo, keepalive: true, credentials: "same-origin" });
   }
   window.__guardarServidor = function (e) { pendiente = e; clearTimeout(t); t = setTimeout(enviar, 800); };
+  // La tortuga festejó un nivel: guardamos ya y el servidor confirma. Si el nivel nuevo trae algo
+  // que solo se agarra recargando (intro, PORTAL...), recargamos.
+  window.__alSubir = function () {
+    clearTimeout(t);
+    var cuerpo = JSON.stringify(pendiente); pendiente = null;
+    if (!cuerpo || cuerpo === "null") return;
+    fetch("/api/tortuga", { method: "POST", body: cuerpo, credentials: "same-origin" })
+      .then(function (r) { return r.json(); })
+      .then(function (r) { if (r && r.recargar) setTimeout(function () { location.reload(); }, 2500); })
+      .catch(function () {});
+  };
+  // Desafío de figura cumplido: el servidor guarda las estrellas (los niveles pueden pedir un desafío).
+  window.__desafio = function (id, estrellas, comandos) {
+    fetch("/api/progreso", { method: "POST", credentials: "same-origin", body: JSON.stringify({ tipo: "desafio", id: id, estrellas: estrellas, comandos: comandos }) })
+      .then(function (r) { return r.json(); })
+      .then(function (r) { if (r && r.subio) setTimeout(function () { location.reload(); }, 2500); })
+      .catch(function () {});
+  };
   addEventListener("pagehide", enviar);
   document.addEventListener("visibilitychange", function () { if (document.visibilityState === "hidden") enviar(); });
 })();

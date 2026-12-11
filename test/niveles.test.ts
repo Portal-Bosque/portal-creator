@@ -1,13 +1,60 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { CATALOGO } from "../src/game/niveles/index.ts";
-import { validarCatalogo, validarRecorrido } from "../src/game/niveles/validar.ts";
+import { validarCatalogo, validarDesafios, validarRecorrido } from "../src/game/niveles/validar.ts";
+import { DESAFIOS } from "../src/game/desafios/index.ts";
+import { COMANDOS_TORTUGA } from "../src/game/tortuga/comandos.ts";
+import { datosTortuga } from "../src/game/tortuga/datos.ts";
+import { readFileSync } from "node:fs";
 import { RECORRIDOS, armarRecorrido, llavesEn } from "../src/game/recorridos/index.ts";
 import { MotorGuion } from "../src/game/guion/motor.ts";
 import { RECETA_REGLAS, medirPedido } from "../src/game/pedidometro.ts";
 
 test("el catálogo de niveles no tiene errores", () => {
-  assert.deepEqual(validarCatalogo(CATALOGO), []);
+  assert.deepEqual(validarCatalogo(CATALOGO, DESAFIOS), []);
+});
+
+test("los desafíos no tienen errores", () => {
+  assert.deepEqual(validarDesafios(DESAFIOS), []);
+});
+
+test("el validador avisa comandos, medidas y desafíos que no existen", () => {
+  const malo = {
+    ...CATALOGO[0],
+    desbloquea: ["cmd:volar" as const],
+    desafios: ["no-existe"],
+    paraPasar: [{ tipo: "medida" as const, medida: "saltos" as never, minimo: 1 }],
+  };
+  const e = validarCatalogo([malo], DESAFIOS).join("\n");
+  assert.match(e, /cmd:volar/);
+  assert.match(e, /no-existe/);
+  assert.match(e, /saltos/);
+});
+
+const terminal = readFileSync(new URL("../src/game/tortuga/terminal.html", import.meta.url), "utf8");
+
+test("la lista de comandos del engine coincide con la terminal", () => {
+  const bloque = terminal.slice(terminal.indexOf("const CMDS = {"), terminal.indexOf("const ALIAS"));
+  const enHtml = [...bloque.matchAll(/^\s+([a-z_]+):\s*\{/gm)].map((m) => m[1]);
+  assert.deepEqual([...enHtml].sort(), [...COMANDOS_TORTUGA].sort());
+});
+
+test("la terminal no tiene niveles escritos adentro (salvo la copia que genera npm run tortuga)", () => {
+  const sinDatos = terminal.replace(/\/\*DATOS\*\/[\s\S]*?\/\*FIN DATOS\*\//, "");
+  assert.doesNotMatch(sinDatos, /\{ g: \d/, "CMDS no lleva número de nivel");
+  const copia = JSON.parse(terminal.match(/\/\*DATOS\*\/([\s\S]*?)\/\*FIN DATOS\*\//)![1]);
+  const comandos = CATALOGO.filter((n) => n.etapa === "comandos");
+  const esperado = datosTortuga(comandos);
+  esperado.niveles[esperado.niveles.length - 1].pasos = [];
+  assert.deepEqual(copia, JSON.parse(JSON.stringify(esperado)), "corré npm run tortuga para actualizar la copia");
+});
+
+test("los datos para la terminal salen del nivel", () => {
+  const d = datosTortuga(CATALOGO.filter((n) => n.etapa === "comandos"));
+  assert.deepEqual(d.niveles[1].premios, [["forma", "nave"]]);
+  assert.ok(d.niveles[1].desafios.includes("cuadrado"));
+  assert.deepEqual(d.niveles[0].pasos[0], { texto: "Hacé 25 movimientos o giros", medida: "movs", meta: 25 });
+  assert.equal(d.niveles[5].pasos[0].contador, "reglas_viborita");
 });
 
 for (const r of RECORRIDOS) {
