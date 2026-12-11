@@ -1,0 +1,79 @@
+/**
+ * El pedidómetro: mira un pedido del chico y dice qué partes tiene y cuáles le faltan.
+ * Corre en el navegador mientras escribe (para prender el medidor) y en el servidor
+ * (para decirle a PORTAL qué repreguntar). Es una ayuda rápida por palabras clave: la AI
+ * sigue siendo la que decide si entendió.
+ *
+ * Las partes se configuran por nivel (`ai.pedidometro` en el nivel). Hay recetas listas abajo.
+ */
+export type ParteDelPedido = {
+  id: string;
+  /** Lo que se ve en el medidor: "QUÉ", "CUÁNDO". */
+  etiqueta: string;
+  /** Palabras o pedazos que, si aparecen, prenden esta parte. Sin tildes ni mayúsculas. */
+  pistas: string[];
+  /** Lo que PORTAL pregunta si falta. */
+  pregunta: string;
+};
+
+export type Medicion = { partes: { id: string; etiqueta: string; prendida: boolean }[]; faltan: ParteDelPedido[] };
+
+const normalizar = (t: string) =>
+  ` ${t
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .replace(/^\s*preguntar\s+/, "")
+    .replace(/[^a-z0-9ñ ]+/g, " ")} `;
+
+export function medirPedido(pedido: string, partes: ParteDelPedido[]): Medicion {
+  const t = normalizar(pedido);
+  const prendida = (p: ParteDelPedido) =>
+    p.pistas.some((x) => (/^\d$/.test(x) ? /\d/.test(t) : t.includes(x.length <= 3 ? ` ${x} ` : x)));
+  const r = partes.map((p) => ({ id: p.id, etiqueta: p.etiqueta, prendida: prendida(p) }));
+  return { partes: r, faltan: partes.filter((p, i) => !r[i].prendida) };
+}
+
+/** Receta para pedir cambios a las reglas del juego: QUÉ cambia, CUÁNDO pasa y CUÁNTO. */
+export const RECETA_REGLAS: ParteDelPedido[] = [
+  {
+    id: "que",
+    etiqueta: "QUÉ",
+    pistas: ["velocidad", "rapid", "lent", "despacio", "manzana", "vida", "largo", "larga", "color", "pared", "obstacul", "puntaje", "punto"],
+    pregunta: "¿Qué querés que cambie? ¿La velocidad, el largo, las manzanas?",
+  },
+  {
+    id: "cuando",
+    etiqueta: "CUÁNDO",
+    pistas: ["cuando", "cada vez", "cada", "si", "al comer", "al tocar", "siempre", "despues", "al principio"],
+    pregunta: "¿Cuándo querés que pase? ¿Todo el tiempo o cuando pasa algo?",
+  },
+  {
+    id: "cuanto",
+    etiqueta: "CUÁNTO",
+    pistas: ["0", "poquito", "un poco", "mucho", "doble", "triple", "dos", "tres", "bastante", "apenas", "mitad"],
+    pregunta: "¿Cuánto? ¿Un poquito o mucho?",
+  },
+];
+
+/** Receta para pedir dibujos: QUÉ es, CÓMO es (color, forma) y ESTILO. */
+export const RECETA_DIBUJOS: ParteDelPedido[] = [
+  {
+    id: "que",
+    etiqueta: "QUÉ ES",
+    pistas: ["vibor", "manzana", "personaje", "fondo", "pared", "nave", "tortuga", "monstruo", "gato", "perro", "robot"],
+    pregunta: "¿Qué es lo que querés dibujar?",
+  },
+  {
+    id: "como",
+    etiqueta: "CÓMO ES",
+    pistas: ["verde", "rojo", "roja", "azul", "amarill", "negro", "blanco", "violeta", "grande", "chico", "chica", "con ", "ojos", "sombrero", "anteojos"],
+    pregunta: "¿Cómo es? Decime un color o algo que tenga.",
+  },
+  {
+    id: "estilo",
+    etiqueta: "ESTILO",
+    pistas: ["pixel", "dibujito", "retro", "realista", "tierno", "feo", "gracioso", "8 bits", "simple"],
+    pregunta: "¿En qué estilo? ¿Pixel art, dibujito, retro?",
+  },
+];
