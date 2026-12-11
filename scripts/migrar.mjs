@@ -6,7 +6,7 @@ import { drizzle } from "drizzle-orm/neon-http";
 import { migrate } from "drizzle-orm/neon-http/migrator";
 import { randomBytes, scryptSync } from "node:crypto";
 
-const url = process.env.DATABASE_URL;
+const url = process.env.DATABASE_URL ?? process.env.PORTAL_CREATOR_DATABASE_URL;
 if (!url) {
   console.log("migrar: sin DATABASE_URL, no se migra.");
   process.exit(0);

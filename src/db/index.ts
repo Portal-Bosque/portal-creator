@@ -8,7 +8,7 @@ let _db: NeonHttpDatabase<typeof schema> | null = null;
 /** Conexión perezosa: así el build no necesita DATABASE_URL. */
 export function db() {
   if (!_db) {
-    const url = process.env.DATABASE_URL;
+    const url = process.env.DATABASE_URL ?? process.env.PORTAL_CREATOR_DATABASE_URL;
     if (!url) throw new Error("Falta DATABASE_URL (ver .env.example)");
     _db = drizzle({ client: neon(url), schema });
   }

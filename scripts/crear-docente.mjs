@@ -10,7 +10,7 @@ if (!usuario || !nombre || !/^\d{4,6}$/.test(pin ?? "")) {
 }
 const salt = randomBytes(16);
 const hash = `scrypt$${salt.toString("base64")}$${scryptSync(pin, salt, 32).toString("base64")}`;
-const sql = neon(process.env.DATABASE_URL);
+const sql = neon(process.env.DATABASE_URL ?? process.env.PORTAL_CREATOR_DATABASE_URL);
 const [c] = await sql`insert into clases (nombre) values (${clase}) returning id`;
 await sql`insert into usuarios (usuario, nombre_visible, pin_hash, rol, clase_id)
           values (${usuario.toLowerCase()}, ${nombre}, ${hash}, 'docente', ${c.id})`;
