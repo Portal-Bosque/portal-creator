@@ -77,3 +77,25 @@ export const RECETA_DIBUJOS: ParteDelPedido[] = [
     pregunta: "¿En qué estilo? ¿Pixel art, dibujito, retro?",
   },
 ];
+
+/** Receta para pedir sonidos: QUÉ ES, CÓMO SUENA y CUÁNTO DURA. Describir algo que no se ve. */
+export const RECETA_SONIDOS: ParteDelPedido[] = [
+  {
+    id: "que",
+    etiqueta: "QUÉ ES",
+    pistas: ["mordisc", "explosion", "campana", "salto", "golpe", "choque", "moneda", "risa", "grito", "aplauso", "laser", "pitido", "burbuja", "trompeta", "tambor", "silbido", "crujido", "muerde", "come", "musica", "melodia", "cancion", "ruido", "boing", "pop"],
+    pregunta: "¿Qué es lo que suena? ¿Un mordisco, una campana, una explosión?",
+  },
+  {
+    id: "como",
+    etiqueta: "CÓMO SUENA",
+    pistas: ["agudo", "grave", "fuerte", "suave", "metalic", "eco", "alegre", "triste", "gracioso", "miedo", "robot", "retro", "8 bits", "electronic", "tranquil", "rapid", "lent", "epic", "misterios"],
+    pregunta: "¿Cómo suena? ¿Agudo o grave, fuerte o suave, alegre o de miedo?",
+  },
+  {
+    id: "dura",
+    etiqueta: "CUÁNTO DURA",
+    pistas: ["corto", "corta", "largo", "larga", "rapido", "rapida", "segundo", "instante", "un toque", "breve", "loop", "repite"],
+    pregunta: "¿Cuánto dura? ¿Cortito como un toque o más largo?",
+  },
+];

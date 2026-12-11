@@ -16,13 +16,15 @@ portal-creator/
 │   ├── game/                  EL JUEGO (lo que más se toca)
 │   │   ├── niveles/catalogo/  ★ un archivo por nivel
 │   │   ├── recorridos/        ★ versiones del juego: qué niveles y en qué orden
+│   │   ├── desafios/catalogo/ ★ un archivo por desafío de figura
 │   │   ├── guion/             intros guionadas (la aparición de PORTAL) y su motor
 │   │   ├── pedidometro.ts     ★ partes de un buen pedido (QUÉ, CUÁNDO, CUÁNTO)
 │   │   ├── tortuga/
-│   │   │   ├── terminal.html  ★ la Terminal Tortuga con VIBORITA (fuente)
+│   │   │   ├── terminal.html  ★ el engine: Terminal Tortuga con VIBORITA, sin niveles adentro
+│   │   │   ├── datos.ts       arma desde los niveles lo que el engine necesita
 │   │   │   ├── html.ts        generado desde terminal.html, no se edita a mano
 │   │   │   ├── portal-ai.ts   ★ comandos de PORTAL dentro de la tortuga
-│   │   │   └── sync.ts        traduce el nivel de la tortuga al recorrido
+│   │   │   └── sync.ts        guarda el estado de la tortuga y revisa si sube
 │   │   ├── levels.ts          expone el recorrido activo al resto de la app
 │   │   ├── progression.ts     sube de nivel y reparte llaves
 │   │   └── eventos.ts         tipos de eventos que manda la terminal

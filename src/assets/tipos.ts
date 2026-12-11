@@ -8,7 +8,7 @@ export type RespuestaProveedor =
   | { estado: "error"; mensaje: string };
 
 /**
- * Contrato que cumple cada servicio externo (SpriteCook, ElevenLabs, Suno...).
+ * Contrato que cumple cada servicio externo (AI Gateway, ElevenLabs, SpriteCook, Suno...).
  * Para cambiar de proveedor se escribe otra implementación y se registra en proveedores/index.ts.
  */
 export interface ProveedorAssets {

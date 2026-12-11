@@ -191,13 +191,21 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1
   let extra = nuevoExtra();
   let activo = null; // desafío de figura en curso
 
+  // ---------- Niveles y desafíos: vienen de afuera ----------
+  // El engine no sabe de niveles. En la app los manda el servidor (window.__TORTUGA_DATOS__,
+  // armado desde src/game/niveles y src/game/desafios). Suelto, usa esta copia, que escribe
+  // `npm run tortuga` desde los mismos archivos: no la edites a mano.
+  const DATOS = window.__TORTUGA_DATOS__ || /*DATOS*/{"niveles":[{"id":"n0-tortuga","titulo":"La tortuga","objetivo":"Mové la tortuga y dibujá con colores.","comandos":["ayuda","avanzar","retroceder","derecha","izquierda","color","limpiar","pista","sonido"],"premios":[],"desafios":[],"pasos":[{"texto":"Hacé 25 movimientos o giros","medida":"movs","meta":25},{"texto":"Dibujá con 3 colores distintos","medida":"colores","meta":3}]},{"id":"n1-repetir","titulo":"Repetir","objetivo":"Usá repetir para dibujar figuras sin escribir todo de nuevo.","comandos":["repetir","levantar","bajar","grosor","centro","desafio","forma"],"premios":[["forma","nave"]],"desafios":["cuadrado","triangulo","escalera","hexagono","estrella","molinete"],"pasos":[{"texto":"Usá repetir para dibujar figuras con 3 cantidades de vueltas distintas (por ejemplo 3, 4 y 6)","medida":"conteos","meta":3},{"texto":"Usá repetir 8 veces","medida":"reps","meta":8}]},{"id":"n2-cajas","titulo":"Cajas (variables)","objetivo":"Guardá números en cajas y cambialas mientras dibujás.","comandos":["variable","escribir","variables","velocidad","monitor"],"premios":[["monitor","ambar"]],"desafios":["espiral"],"pasos":[{"texto":"Creá o cambiá cajas 6 veces","medida":"sets","meta":6},{"texto":"Cambiá una caja adentro de un repetir (por ejemplo lado = lado + 5)","medida":"setsBucle","meta":1}]},{"id":"n3-si","titulo":"Si","objetivo":"Hacé que la tortuga decida sola con si.","comandos":["si","tocando_borde","azar"],"premios":[["forma","tortuga"]],"desafios":[],"pasos":[{"texto":"Usá si 6 veces","medida":"sis","meta":6},{"texto":"Usá un si con sino","medida":"sinos","meta":1},{"texto":"Hacé que la tortuga se dé cuenta de que toca el borde","medida":"borde","meta":1}]},{"id":"n4-bucle","titulo":"Para siempre","objetivo":"Enseñale palabras nuevas a la tortuga con aprender y usalas.","comandos":["por_siempre","aprender","esperar"],"premios":[["monitor","blanco"]],"desafios":[],"pasos":[{"texto":"Enseñale 2 palabras nuevas a la tortuga con aprender","medida":"defs","meta":2},{"texto":"Usá tus palabras nuevas 5 veces","medida":"llamadas","meta":5}]},{"id":"n5-viborita","titulo":"VIBORITA.EXE","objetivo":"Cambiá el juego: escribí 3 reglas propias para la viborita.","comandos":["juego","reglas","regla","borrar_regla","crecer","perder_vida","nueva_manzana","fin_del_juego","bip","pausa","salir"],"premios":[["forma","estrella"]],"desafios":[],"pasos":[]}],"desafios":[{"id":"cuadrado","nombre":"Cuadrado","programa":"repetir 4 [ avanzar 100 derecha 90 ]","mejor":3},{"id":"triangulo","nombre":"Triángulo","programa":"repetir 3 [ avanzar 120 derecha 120 ]","mejor":3},{"id":"escalera","nombre":"Escalera","programa":"repetir 4 [ avanzar 30 derecha 90 avanzar 30 izquierda 90 ]","mejor":5},{"id":"hexagono","nombre":"Hexágono","programa":"repetir 6 [ avanzar 70 derecha 60 ]","mejor":3},{"id":"estrella","nombre":"Estrella","programa":"repetir 5 [ avanzar 150 derecha 144 ]","mejor":3},{"id":"molinete","nombre":"Molinete","programa":"repetir 6 [ repetir 4 [ avanzar 60 derecha 90 ] derecha 60 ]","mejor":5},{"id":"espiral","nombre":"Espiral cuadrada","programa":"lado = 10 repetir 16 [ avanzar lado derecha 90 lado = lado + 10 ]","mejor":6}]}/*FIN DATOS*/;
+  const NIVELES_T = DATOS.niveles.length ? DATOS.niveles : [{ id: 'libre', titulo: 'Libre', objetivo: '', comandos: [], premios: [], desafios: [], pasos: [] }];
+
   // ---------- Premios: rangos, formas, monitores, sonido ----------
   const RANGOS = [[0, 'Aprendiz'], [40, 'Programador/a'], [100, 'Hacker'], [180, 'Maestro/a Tortuga']];
   const rango = (p = extra.puntos) => RANGOS.filter(([min]) => p >= min).pop()[1];
-  const PREMIOS = { 1: ['forma', 'nave'], 2: ['monitor', 'ambar'], 3: ['forma', 'tortuga'], 4: ['monitor', 'blanco'], 5: ['forma', 'estrella'] };
+  // Premios por nivel: [[nivel, tipo, valor], ...] según los datos de cada nivel.
+  const PREMIOS = NIVELES_T.flatMap((n, i) => (n.premios || []).map(([t, v]) => [i, t, v]));
   const disponibles = tipo => [tipo === 'forma' ? 'flecha' : 'verde'].concat(
-    Object.entries(PREMIOS).filter(([n, [t]]) => t === tipo && Number(n) <= nivel).map(([, [, v]]) => v));
-  const nivelDe = (tipo, v) => { const e = Object.entries(PREMIOS).find(([, [t, x]]) => t === tipo && x === v); return e ? Number(e[0]) : null; };
+    PREMIOS.filter(([n, t]) => t === tipo && n <= nivel).map(([, , v]) => v));
+  const nivelDe = (tipo, v) => { const e = PREMIOS.find(([, t, x]) => t === tipo && x === v); return e ? e[0] : null; };
   const TEMAS = {
     verde:  { '--fosforo': '#3dff7a', '--fosforo-tenue': '#5cc785', '--vidrio': '#04100a', '--vidrio-centro': '#062012', '--ambar': '#ffb52e' },
     ambar:  { '--fosforo': '#ffb000', '--fosforo-tenue': '#d39c4a', '--vidrio': '#0f0902', '--vidrio-centro': '#1d1405', '--ambar': '#fff0c2' },
@@ -297,9 +305,9 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1
   }
   function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
   function pintarEstado() {
-    let h = typeof V !== 'undefined' && V ? `<span>JUGANDO: VIBORITA</span><span>REGLAS:${V.reglas.length}</span><span>NIVEL:${nivel}/5</span><span class="rango">${rango().toUpperCase()} · ${extra.puntos} PTS</span>` : `<span>X:${Math.round(T.x)}</span><span>Y:${Math.round(T.y)}</span><span>RUMBO:${Math.round(T.h)}</span>` +
+    let h = typeof V !== 'undefined' && V ? `<span>JUGANDO: VIBORITA</span><span>REGLAS:${V.reglas.length}</span><span>NIVEL:${nivel}/${MAX_NIVEL}</span><span class="rango">${rango().toUpperCase()} · ${extra.puntos} PTS</span>` : `<span>X:${Math.round(T.x)}</span><span>Y:${Math.round(T.y)}</span><span>RUMBO:${Math.round(T.h)}</span>` +
       `<span>LAPIZ:${T.lapiz ? 'ABAJO' : 'ARRIBA'}</span><span>COLOR:${T.color.toUpperCase()}</span><span>VEL:${T.vel}</span>` +
-      `<span>NIVEL:${nivel}/5</span><span class="rango">${rango().toUpperCase()} · ${extra.puntos} PTS</span>`;
+      `<span>NIVEL:${nivel}/${MAX_NIVEL}</span><span class="rango">${rango().toUpperCase()} · ${extra.puntos} PTS</span>`;
     for (const [k, v] of vars) h += `<span class="caja">[${esc(k)}=${esc(fmt(v))}]</span>`;
     estadoEl.innerHTML = h;
   }
@@ -342,44 +350,44 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1
 
   // ---------- Comandos ----------
   const CMDS = {
-    ayuda:      { g: 0, arg: 'palabra', ej: 'ayuda', d: 'Muestra los comandos que ya descubriste.' },
-    avanzar:    { g: 0, arg: 'num', ej: 'avanzar 100', d: 'La tortuga camina hacia adelante.' },
-    retroceder: { g: 0, arg: 'num', ej: 'retroceder 50', d: 'Camina hacia atrás.' },
-    derecha:    { g: 0, arg: 'num', ej: 'derecha 90', d: 'Gira a la derecha. 90 es un cuarto de vuelta.' },
-    izquierda:  { g: 0, arg: 'num', ej: 'izquierda 90', d: 'Gira a la izquierda.' },
-    color:      { g: 0, arg: 'color', ej: 'color amarillo', d: 'Cambia el color del lápiz. negro borra.' },
-    limpiar:    { g: 0, arg: 'ninguno', ej: 'limpiar', d: 'Borra todo y la tortuga vuelve al centro.' },
-    pista:      { g: 0, arg: 'ninguno', ej: 'pista', d: 'Te dice cuál es tu desafío para descubrir más comandos.' },
-    repetir:    { g: 1, arg: 'esp', ej: 'repetir 4 [ avanzar 80 derecha 90 ]', d: 'Repite lo que está entre corchetes.' },
-    levantar:   { g: 1, arg: 'ninguno', ej: 'levantar', d: 'Levanta el lápiz: camina sin dibujar.' },
-    bajar:      { g: 1, arg: 'ninguno', ej: 'bajar', d: 'Baja el lápiz para volver a dibujar.' },
-    grosor:     { g: 1, arg: 'num', ej: 'grosor 6', d: 'Cambia lo gruesa que es la línea.' },
-    centro:     { g: 1, arg: 'ninguno', ej: 'centro', d: 'Vuelve al centro sin borrar.' },
-    variable:   { g: 2, arg: 'esp', ej: 'lado = 50', d: 'Una caja con nombre que guarda un número. Después usás el nombre: avanzar lado' },
-    escribir:   { g: 2, arg: 'valor', ej: 'escribir lado', d: 'Muestra un valor en la terminal.' },
-    variables:  { g: 2, arg: 'ninguno', ej: 'variables', d: 'Muestra todas tus cajas y cuánto valen.' },
-    velocidad:  { g: 2, arg: 'num', ej: 'velocidad 10', d: 'Qué tan rápido camina (1 a 10; 0 es instantáneo).' },
-    si:         { g: 3, arg: 'esp', ej: 'si lado > 100 [ color rojo ] sino [ color azul ]', d: 'Hace algo solo si se cumple la condición.' },
-    tocando_borde: { g: 3, arg: 'esp', ej: 'si tocando_borde [ derecha 180 ]', d: 'Vale verdadero cuando la tortuga toca el borde.' },
-    azar:       { g: 3, arg: 'esp', ej: 'derecha azar 360', d: 'Un número al azar entre 0 y el que digas.' },
-    por_siempre:{ g: 4, arg: 'esp', ej: 'por_siempre [ avanzar 3 si tocando_borde [ derecha 160 ] ]', d: 'Repite para siempre. ESC para parar.' },
-    aprender:   { g: 4, arg: 'esp', ej: 'aprender cuadrado [ repetir 4 [ avanzar lado derecha 90 ] ]', d: 'Le enseñás una palabra nueva a la tortuga.' },
-    esperar:    { g: 4, arg: 'num', ej: 'esperar 1', d: 'Espera esa cantidad de segundos.' },
-    sonido:     { g: 0, arg: 'palabra', ej: 'sonido no', d: 'Apaga (no) o prende (si) los pitidos.' },
-    desafio:    { g: 1, arg: 'opc', ej: 'desafio', d: 'Copiá figuras con la menor cantidad de comandos y ganá estrellas.' },
-    forma:      { g: 1, arg: 'palabra', ej: 'forma nave', d: 'Cambia el dibujo de la tortuga. Ganás formas nuevas al subir de nivel.' },
-    monitor:    { g: 2, arg: 'palabra', ej: 'monitor ambar', d: 'Cambia el color del monitor. Ganás monitores nuevos al subir de nivel.' },
-    juego:      { g: 5, arg: 'palabra', ej: 'juego viborita', d: 'Abre un juego para cambiarlo desde la terminal.' },
-    reglas:     { g: 5, arg: 'palabra', ej: 'reglas', d: 'En un juego: muestra las reglas. reglas originales las vuelve al principio.' },
-    regla:      { g: 5, arg: 'esp', ej: 'regla si puntaje > 5 [ color rojo ]', d: 'En un juego: agrega una regla nueva.' },
-    borrar_regla: { g: 5, arg: 'num', ej: 'borrar regla 2', d: 'En un juego: borra la regla con ese número.' },
-    crecer:     { g: 5, arg: 'ninguno', ej: 'regla si come_manzana [ crecer ]', d: 'La viborita crece un casillero (largo = largo + 1).' },
-    perder_vida:{ g: 5, arg: 'ninguno', ej: 'regla si choca_pared [ perder_vida ]', d: 'Resta una vida y la viborita vuelve al centro.' },
-    nueva_manzana: { g: 5, arg: 'ninguno', ej: 'nueva_manzana', d: 'Pone una manzana en un lugar al azar.' },
-    fin_del_juego: { g: 5, arg: 'ninguno', ej: 'regla si puntaje == 20 [ fin_del_juego ]', d: 'Termina el juego.' },
-    bip:        { g: 5, arg: 'ninguno', ej: 'bip', d: 'Hace un pitido.' },
-    pausa:      { g: 5, arg: 'ninguno', ej: 'pausa', d: 'Pausa o sigue el juego (también con ESC).' },
-    salir:      { g: 5, arg: 'ninguno', ej: 'salir', d: 'Cierra el juego y vuelve a la tortuga.' },
+    ayuda:      { arg: 'palabra', ej: 'ayuda', d: 'Muestra los comandos que ya descubriste.' },
+    avanzar:    { arg: 'num', ej: 'avanzar 100', d: 'La tortuga camina hacia adelante.' },
+    retroceder: { arg: 'num', ej: 'retroceder 50', d: 'Camina hacia atrás.' },
+    derecha:    { arg: 'num', ej: 'derecha 90', d: 'Gira a la derecha. 90 es un cuarto de vuelta.' },
+    izquierda:  { arg: 'num', ej: 'izquierda 90', d: 'Gira a la izquierda.' },
+    color:      { arg: 'color', ej: 'color amarillo', d: 'Cambia el color del lápiz. negro borra.' },
+    limpiar:    { arg: 'ninguno', ej: 'limpiar', d: 'Borra todo y la tortuga vuelve al centro.' },
+    pista:      { arg: 'ninguno', ej: 'pista', d: 'Te dice cuál es tu desafío para descubrir más comandos.' },
+    repetir:    { arg: 'esp', ej: 'repetir 4 [ avanzar 80 derecha 90 ]', d: 'Repite lo que está entre corchetes.' },
+    levantar:   { arg: 'ninguno', ej: 'levantar', d: 'Levanta el lápiz: camina sin dibujar.' },
+    bajar:      { arg: 'ninguno', ej: 'bajar', d: 'Baja el lápiz para volver a dibujar.' },
+    grosor:     { arg: 'num', ej: 'grosor 6', d: 'Cambia lo gruesa que es la línea.' },
+    centro:     { arg: 'ninguno', ej: 'centro', d: 'Vuelve al centro sin borrar.' },
+    variable:   { arg: 'esp', ej: 'lado = 50', d: 'Una caja con nombre que guarda un número. Después usás el nombre: avanzar lado' },
+    escribir:   { arg: 'valor', ej: 'escribir lado', d: 'Muestra un valor en la terminal.' },
+    variables:  { arg: 'ninguno', ej: 'variables', d: 'Muestra todas tus cajas y cuánto valen.' },
+    velocidad:  { arg: 'num', ej: 'velocidad 10', d: 'Qué tan rápido camina (1 a 10; 0 es instantáneo).' },
+    si:         { arg: 'esp', ej: 'si lado > 100 [ color rojo ] sino [ color azul ]', d: 'Hace algo solo si se cumple la condición.' },
+    tocando_borde: { arg: 'esp', ej: 'si tocando_borde [ derecha 180 ]', d: 'Vale verdadero cuando la tortuga toca el borde.' },
+    azar:       { arg: 'esp', ej: 'derecha azar 360', d: 'Un número al azar entre 0 y el que digas.' },
+    por_siempre:{ arg: 'esp', ej: 'por_siempre [ avanzar 3 si tocando_borde [ derecha 160 ] ]', d: 'Repite para siempre. ESC para parar.' },
+    aprender:   { arg: 'esp', ej: 'aprender cuadrado [ repetir 4 [ avanzar lado derecha 90 ] ]', d: 'Le enseñás una palabra nueva a la tortuga.' },
+    esperar:    { arg: 'num', ej: 'esperar 1', d: 'Espera esa cantidad de segundos.' },
+    sonido:     { arg: 'palabra', ej: 'sonido no', d: 'Apaga (no) o prende (si) los pitidos.' },
+    desafio:    { arg: 'opc', ej: 'desafio', d: 'Copiá figuras con la menor cantidad de comandos y ganá estrellas.' },
+    forma:      { arg: 'palabra', ej: 'forma nave', d: 'Cambia el dibujo de la tortuga. Ganás formas nuevas al subir de nivel.' },
+    monitor:    { arg: 'palabra', ej: 'monitor ambar', d: 'Cambia el color del monitor. Ganás monitores nuevos al subir de nivel.' },
+    juego:      { arg: 'palabra', ej: 'juego viborita', d: 'Abre un juego para cambiarlo desde la terminal.' },
+    reglas:     { arg: 'palabra', ej: 'reglas', d: 'En un juego: muestra las reglas. reglas originales las vuelve al principio.' },
+    regla:      { arg: 'esp', ej: 'regla si puntaje > 5 [ color rojo ]', d: 'En un juego: agrega una regla nueva.' },
+    borrar_regla: { arg: 'num', ej: 'borrar regla 2', d: 'En un juego: borra la regla con ese número.' },
+    crecer:     { arg: 'ninguno', ej: 'regla si come_manzana [ crecer ]', d: 'La viborita crece un casillero (largo = largo + 1).' },
+    perder_vida:{ arg: 'ninguno', ej: 'regla si choca_pared [ perder_vida ]', d: 'Resta una vida y la viborita vuelve al centro.' },
+    nueva_manzana: { arg: 'ninguno', ej: 'nueva_manzana', d: 'Pone una manzana en un lugar al azar.' },
+    fin_del_juego: { arg: 'ninguno', ej: 'regla si puntaje == 20 [ fin_del_juego ]', d: 'Termina el juego.' },
+    bip:        { arg: 'ninguno', ej: 'bip', d: 'Hace un pitido.' },
+    pausa:      { arg: 'ninguno', ej: 'pausa', d: 'Pausa o sigue el juego (también con ESC).' },
+    salir:      { arg: 'ninguno', ej: 'salir', d: 'Cierra el juego y vuelve a la tortuga.' },
   };
   const ALIAS = {
     av: 'avanzar', adelante: 'avanzar', re: 'retroceder', atras: 'retroceder',
@@ -397,7 +405,7 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1
     choca_cola: () => !!(V && V.sens.choca_cola),
     x: () => T.x, y: () => T.y, rumbo: () => T.h, verdadero: () => true, falso: () => false
   };
-  const MAX_NIVEL = 5;
+  const MAX_NIVEL = NIVELES_T.length - 1;
 
   // ---------- Progreso y desafíos ----------
   let nivel = 0;
@@ -405,28 +413,21 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1
   const nuevoStats = () => ({ movs: 0, colores: [], conteos: [], reps: 0, sets: 0, setsBucle: 0, sis: 0, sinos: 0, defs: 0, llamadas: 0, borde: 0 });
   let stats = nuevoStats();
   const agregar = (lista, v) => { if (!lista.includes(v)) lista.push(v); };
-  // Cada desafío: qué hay que hacer para pasar de nivel, con su progreso.
-  const DESAFIOS = [
-    { pasos: () => [
-      ['Hacé 25 movimientos o giros', stats.movs, 25],
-      ['Dibujá con 3 colores distintos', stats.colores.length, 3]] },
-    { pasos: () => [
-      ['Usá repetir para dibujar figuras con 3 cantidades de vueltas distintas (por ejemplo 3, 4 y 6)', stats.conteos.length, 3],
-      ['Usá repetir 8 veces', stats.reps, 8]] },
-    { pasos: () => [
-      ['Creá o cambiá cajas 6 veces', stats.sets, 6],
-      ['Cambiá una caja adentro de un repetir (por ejemplo lado = lado + 5)', stats.setsBucle, 1]] },
-    { pasos: () => [
-      ['Usá si 6 veces', stats.sis, 6],
-      ['Usá un si con sino', stats.sinos, 1],
-      ['Hacé que la tortuga se dé cuenta de que toca el borde', stats.borde, 1]] },
-    { pasos: () => [
-      ['Enseñale 2 palabras nuevas a la tortuga con aprender', stats.defs, 2],
-      ['Usá tus palabras nuevas 5 veces', stats.llamadas, 5]] },
-  ];
-  const cumplido = n => DESAFIOS[n].pasos().every(([, v, meta]) => v >= meta);
+  // Lo que hay que hacer para pasar cada nivel viene en los datos (pasos). El engine mide las
+  // "medidas" solo (stats), cuenta las estrellas de los desafíos y muestra los contadores que le pasan.
+  const contadoresLocales = {};
+  function avisar(nombre) { contadoresLocales[nombre] = (contadoresLocales[nombre] || 0) + 1; window.__contar && window.__contar(nombre); }
+  function valorDe(p) {
+    if (p.medida) { const v = stats[p.medida]; return Array.isArray(v) ? v.length : (v || 0); }
+    if (p.desafio) return extra.estrellas[p.desafio] || 0;
+    if (p.contador) return ((DATOS.contadores || {})[p.contador] || 0) + (contadoresLocales[p.contador] || 0);
+    return 0;
+  }
+  const pasosDe = n => ((NIVELES_T[n] && NIVELES_T[n].pasos) || []).map(p => [p.texto, valorDe(p), p.meta, p]);
+  // Los contadores los decide el servidor (avisa y la página se recarga): acá solo se festejan medidas y desafíos.
+  const cumplido = n => { const ps = pasosDe(n); return ps.length > 0 && ps.every(([, v, meta, p]) => !p.contador && v >= meta); };
 
-  function grupo(n) { return Object.keys(CMDS).filter(k => CMDS[k].g === n); }
+  function grupo(n) { return ((NIVELES_T[n] && NIVELES_T[n].comandos) || []).filter(k => CMDS[k]); }
   function guardar() {
     try { localStorage.setItem('tortuga-v3', JSON.stringify({ nivel, d: [...descubiertos], stats, extra })); } catch (e) {}
   }
@@ -435,7 +436,14 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1
       const s = JSON.parse(localStorage.getItem('tortuga-v3') || 'null');
       if (s) { nivel = s.nivel || 0; (s.d || []).forEach(x => descubiertos.add(x)); Object.assign(stats, s.stats || {}); Object.assign(extra, s.extra || {}); }
     } catch (e) {}
+    nivel = Math.max(0, Math.min(MAX_NIVEL, nivel));
     for (let i = 0; i <= nivel; i++) grupo(i).forEach(k => descubiertos.add(k));
+    (DATOS.comandosExtra || []).filter(k => CMDS[k]).forEach(k => descubiertos.add(k));
+    // Estrellas guardadas por número de desafío (versión vieja): pasarlas a su id.
+    for (const k of Object.keys(extra.estrellas || {})) {
+      const f = /^\d+$/.test(k) && FIGURAS[Number(k) - 1];
+      if (f) { extra.estrellas[f.id] = Math.max(extra.estrellas[f.id] || 0, extra.estrellas[k]); delete extra.estrellas[k]; }
+    }
     aplicarMonitor(extra.monitor); T.forma = extra.forma;
   }
   function anunciar(nombres, titulo) {
@@ -449,7 +457,7 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1
     while (nivel < hasta) {
       nivel++;
       for (const k of grupo(nivel)) if (!descubiertos.has(k)) { descubiertos.add(k); nuevos.push(k); }
-      if (PREMIOS[nivel]) premios.push(PREMIOS[nivel].join(' '));
+      for (const [n, t, v] of PREMIOS) if (n === nivel) premios.push(t + ' ' + v);
     }
     if (nivel > desde) {
       decir('═══════════════════════════════', 'descubre');
@@ -460,6 +468,7 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1
       if (nivel < MAX_NIVEL) decirHTML(`Escribí ${chip('pista')} para ver tu próximo desafío.`, 'descubre');
     }
     guardar(); pintarEstado();
+    if (nivel > desde) window.__alSubir && window.__alSubir();
   }
   let enRegla = false;
   function usar(nombre) {
@@ -472,15 +481,11 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1
     }
   }
   // ---------- Desafíos de figuras ----------
-  const FIGURAS = [
-    { n: 'Cuadrado', req: 1, src: 'repetir 4 [ avanzar 100 derecha 90 ]', mejor: 3 },
-    { n: 'Triángulo', req: 1, src: 'repetir 3 [ avanzar 120 derecha 120 ]', mejor: 3 },
-    { n: 'Escalera', req: 1, src: 'repetir 4 [ avanzar 30 derecha 90 avanzar 30 izquierda 90 ]', mejor: 5 },
-    { n: 'Hexágono', req: 1, src: 'repetir 6 [ avanzar 70 derecha 60 ]', mejor: 3 },
-    { n: 'Estrella', req: 1, src: 'repetir 5 [ avanzar 150 derecha 144 ]', mejor: 3 },
-    { n: 'Molinete', req: 1, src: 'repetir 6 [ repetir 4 [ avanzar 60 derecha 90 ] derecha 60 ]', mejor: 5 },
-    { n: 'Espiral cuadrada', req: 2, src: 'lado = 10 repetir 16 [ avanzar lado derecha 90 lado = lado + 10 ]', mejor: 6 },
-  ];
+  // Desafíos de figuras: vienen de los datos (src/game/desafios). Cada nivel dice cuáles abre.
+  const FIGURAS = (DATOS.desafios || []).map(d => {
+    const req = NIVELES_T.findIndex(n => (n.desafios || []).includes(d.id));
+    return { id: d.id, n: d.nombre, src: d.programa, mejor: d.mejor, req: req < 0 ? Infinity : req };
+  });
   const SIN_COSTO = new Set(['velocidad', 'color', 'grosor', 'pista', 'ayuda', 'variables', 'escribir', 'desafio', 'forma', 'monitor', 'sonido', 'limpiar', 'reglas', 'pausa', 'salir', 'bip']);
   function contarInstr(b) {
     let n = 0;
@@ -553,7 +558,8 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1
   function listarDesafios() {
     decir('DESAFÍOS: copiá la figura punteada con la menor cantidad de comandos.', 'descubre');
     FIGURAS.forEach((f, i) => {
-      const e = extra.estrellas[i + 1] || 0;
+      const e = extra.estrellas[f.id] || 0;
+      if (f.req === Infinity) return;
       if (nivel < f.req) decir(`  ${i + 1}. ${f.n}  (se abre en el nivel ${f.req})`, 'tenue');
       else decirHTML(`<div class="ayuda-fila"><span>${chip('desafio ' + (i + 1))}</span><span class="tenue">${esc(f.n)}  ${estrellasTxt(e)}</span></div>`);
     });
@@ -561,8 +567,9 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1
   function empezarDesafio(n) {
     const f = FIGURAS[n - 1];
     if (!f) { decir(`No hay un desafío ${n}. Hay del 1 al ${FIGURAS.length}.`, 'error'); return; }
+    if (f.req === Infinity) { decir(`El desafío ${n} no está en este recorrido.`, 'tenue'); return; }
     if (nivel < f.req) { decir(`El desafío ${n} se abre en el nivel ${f.req}.`, 'tenue'); return; }
-    activo = { id: n, f, meta: simular(f.src), trazos: [], cmds: 0, limpio: false, recien: true, ultimo: 0 };
+    activo = { id: f.id, n, f, meta: simular(f.src), trazos: [], cmds: 0, limpio: false, recien: true, ultimo: 0 };
     pctx.clearRect(0, 0, W, H);
     Object.assign(T, { x: 0, y: 0, h: 0, lapiz: true });
     dibujarGuia(); dibujarTortuga();
@@ -587,6 +594,7 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1
       decir(`Usaste ${cmds} comando${cmds === 1 ? '' : 's'}.` + (est < 3 ? ` Con ${f.mejor} o menos ganás ★★★. ¿Se puede repetir algo?` : ' ¡Imposible hacerlo más corto!'), 'tenue');
       tono(est === 3 ? FANFARRIA : FESTEJO);
       if (est > antes) { extra.estrellas[id] = est; sumarPuntos((est - antes) * 10, `${est - antes} estrella${est - antes > 1 ? 's' : ''} nueva${est - antes > 1 ? 's' : ''}`); }
+      window.__desafio && window.__desafio(id, est, cmds);
       salirDesafio();
       decirHTML(`Ver todos los desafíos: ${chip('desafio')}`, 'tenue');
     } else if (cubre > 0 && Math.round(cubre * 10) !== activo.ultimo) {
@@ -599,9 +607,11 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1
     while (nivel < MAX_NIVEL && cumplido(nivel)) subirNivel(nivel + 1);
   }
   function mostrarPista() {
-    if (nivel >= MAX_NIVEL) { decir('¡Descubriste todos los comandos! Inventá un dibujo que nadie haya hecho.', 'ok'); return; }
-    decir(`DESAFÍO DEL NIVEL ${nivel}:`, 'descubre');
-    for (const [txt, v, meta] of DESAFIOS[nivel].pasos()) {
+    const ps = pasosDe(nivel), n = NIVELES_T[nivel];
+    if (!ps.length) { decir(nivel >= MAX_NIVEL ? '¡Descubriste todos los comandos! Inventá un dibujo que nadie haya hecho.' : (n.objetivo || 'Seguí explorando.'), 'ok'); return; }
+    decir(`DESAFÍO DEL NIVEL ${nivel}${n.titulo ? ' · ' + n.titulo.toUpperCase() : ''}:`, 'descubre');
+    if (n.objetivo) decir(n.objetivo, 'tenue');
+    for (const [txt, v, meta] of ps) {
       const listo = v >= meta;
       decir(`${listo ? '[X]' : '[ ]'} ${txt} (${Math.min(v, meta)}/${meta})`, listo ? 'ok' : 'tenue');
     }
@@ -896,8 +906,10 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1
         V.manzanas = V.manzanas.filter(m => !(m.x === V.cuerpo[0].x && m.y === V.cuerpo[0].y));
         ponerManzana(); return;
       case 'fin_del_juego': V.fin = true; return;
-      case 'bip': tono([[988, .05]]); return;
-      case 'pausa': V.pausa = !V.pausa; decir(V.pausa ? 'Juego en pausa. Escribí pausa o apretá ESC para seguir.' : 'Seguimos.', 'tenue'); dibujarJuego(); return;
+      case 'bip':
+        if (V && V.sens.come_manzana && window.__sonar && window.__sonar('comer')) { V.sonoComer = true; return; }
+        tono([[988, .05]]); return;
+      case 'pausa': V.pausa = !V.pausa; window.__alJuego && window.__alJuego(V.pausa ? 'pausa' : 'sigue'); decir(V.pausa ? 'Juego en pausa. Escribí pausa o apretá ESC para seguir.' : 'Seguimos.', 'tenue'); dibujarJuego(); return;
       case 'salir': return salirJuego();
       case 'avanzar': stats.movs++; return mover(num(ev(s.a[0]), n));
       case 'retroceder': stats.movs++; return mover(-num(ev(s.a[0]), n));
@@ -955,6 +967,8 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1
         if (a === undefined) return listarDesafios();
         if (a === 'salir' || a === 0) return salirDesafio('Saliste del desafío.');
         if (typeof a === 'number') return empezarDesafio(Math.floor(a));
+        const porNombre = FIGURAS.findIndex(f => f.id === String(a));
+        if (porNombre >= 0) return empezarDesafio(porNombre + 1);
         decir(`No entiendo "${a}". Probá desafio 1 o desafio salir.`, 'error');
         return;
       }
@@ -1045,12 +1059,14 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1
     decir('Mové la viborita con las FLECHAS. Mientras jugás, podés escribir comandos.', 'ok');
     decirHTML(`Mirá cómo está hecho el juego: ${chip('reglas')}   Cambiá una caja: ${chip('velocidad = 12')}`, 'descubre');
     pintarEstado(); dibujarJuego();
+    window.__alJuego && window.__alJuego('abre');
     const yo = ++turnoJuego;
     bucleJuego(yo);
   }
   function salirJuego(silencio) {
     if (!V) return;
     turnoJuego++; V = null;
+    window.__alJuego && window.__alJuego('cierra');
     for (const k of JV) vars.delete(k);
     for (const c of [lienzo, capa, guia]) c.hidden = false;
     juegoCv.hidden = true;
@@ -1079,7 +1095,7 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1
     if (mal) throw new ErrorChico(`Una regla no puede usar ${mal}: las reglas ya se repiten solas en cada paso del juego.`);
     V.reglas.push({ src: s.src, ast: s.ast, propia: true });
     decir(`Regla ${V.reglas.length} agregada: ${s.src}`, 'ok');
-    window.__contar && window.__contar('reglas_viborita');
+    avisar('reglas_viborita');
     if (!extra.reglaPropia) { extra.reglaPropia = true; sumarPuntos(15, 'tu primera regla de juego'); }
   }
   async function paso() {
@@ -1092,7 +1108,8 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1
     V.cuerpo.unshift({ x: nx, y: ny });
     const come = V.manzanas.some(m => m.x === nx && m.y === ny);
     V.sens = { come_manzana: come, choca_pared: pared, choca_cola: cola };
-    V.perdio = false;
+    V.perdio = false; V.sonoComer = false;
+    const puntajeAntes = numJ('puntaje', 0);
     const respaldo = JSON.stringify(stats);
     for (let i = 0; i < V.reglas.length; i++) {
       enRegla = true;
@@ -1114,8 +1131,12 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1
     if (!V) return;
     const largo = Math.max(1, Math.min(N * N, Math.floor(numJ('largo', 3))));
     while (V.cuerpo.length > largo) V.cuerpo.pop();
-    if (V.fin) { tono([[523, .15], [392, .15], [262, .4]]); decir(`FIN DEL JUEGO. Puntaje: ${fmt(vars.get('puntaje'))}. Apretá una flecha para jugar de nuevo.`, 'descubre'); }
-    else if (V.perdio) { tono([[220, .2]]); vars.set('largo', 3); viboritaAlCentro(); }
+    const sonar = (e) => !!(window.__sonar && window.__sonar(e));
+    if (come && !V.sonoComer) sonar('comer');
+    if ((pared || cola) && !V.fin && !V.perdio) sonar('chocar');
+    if (Math.floor(numJ('puntaje', 0) / 10) > Math.floor(puntajeAntes / 10)) sonar('ganar');
+    if (V.fin) { if (!sonar('perder')) tono([[523, .15], [392, .15], [262, .4]]); decir(`FIN DEL JUEGO. Puntaje: ${fmt(vars.get('puntaje'))}. Apretá una flecha para jugar de nuevo.`, 'descubre'); }
+    else if (V.perdio) { if (!sonar('perder')) tono([[220, .2]]); vars.set('largo', 3); viboritaAlCentro(); }
     V.sens = {};
     pintarEstado();
   }
@@ -1259,7 +1280,7 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1
   document.addEventListener('keydown', e => {
     if (V && e.key.startsWith('Arrow')) { e.preventDefault(); girarViborita(e.key); dibujarJuego(); return; }
     if (e.key === 'Escape' && corriendo) { parar = true; return; }
-    if (e.key === 'Escape' && V && !V.fin) { V.pausa = !V.pausa; dibujarJuego(); return; }
+    if (e.key === 'Escape' && V && !V.fin) { V.pausa = !V.pausa; window.__alJuego && window.__alJuego(V.pausa ? 'pausa' : 'sigue'); dibujarJuego(); return; }
     if (e.key === 'F1') { e.preventDefault(); if (!corriendo) correr('ayuda'); entrada.focus(); }
     if (e.key === 'F2') { e.preventDefault(); if (!corriendo) correr('limpiar'); entrada.focus(); }
   });

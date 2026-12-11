@@ -18,10 +18,37 @@ export type Llave =
 /** En qué parte del recorrido está. Sirve para elegir pantalla y para agrupar en el panel docente. */
 export type Etapa = "comandos" | "ai" | "assets" | "creador";
 
-/** Qué tiene que pasar para subir de nivel. Las evalúa el servidor (src/game/progression.ts). */
+/**
+ * Lo que la terminal mide sola mientras el chico programa (en `stats` del estado de la tortuga).
+ * Para sumar una medida nueva hay que tocar el engine (src/game/tortuga/terminal.html) y esta lista.
+ */
+export const MEDIDAS = {
+  movs: "movimientos o giros de la tortuga",
+  colores: "colores distintos usados",
+  conteos: "cantidades de vueltas distintas usadas en repetir",
+  reps: "veces que usó repetir",
+  sets: "veces que creó o cambió una caja",
+  setsBucle: "veces que cambió una caja adentro de un repetir",
+  sis: "veces que usó si",
+  sinos: "veces que usó si con sino",
+  borde: "veces que usó tocando_borde",
+  defs: "palabras nuevas enseñadas con aprender",
+  llamadas: "veces que usó sus palabras nuevas",
+} as const;
+export type Medida = keyof typeof MEDIDAS;
+
+/**
+ * Qué tiene que pasar para subir de nivel. Todas son datos: el engine no sabe de niveles.
+ * `texto` es lo que ve el chico en `pista` (si falta, se arma uno solo).
+ * - medida: algo que la terminal cuenta sola (ver MEDIDAS).
+ * - contador: algo que se avisa al servidor por nombre (reglas_viborita, predicciones...).
+ * - desafio: una figura de src/game/desafios con al menos esas estrellas.
+ * Las evalúa el servidor (src/game/progression.ts); la terminal las muestra y festeja al toque.
+ */
 export type Condicion =
-  | { tipo: "contador"; nombre: string; minimo: number }
-  | { tipo: "desafio"; id: string; estrellas: number };
+  | { tipo: "medida"; medida: Medida; minimo: number; texto?: string }
+  | { tipo: "contador"; nombre: string; minimo: number; texto?: string }
+  | { tipo: "desafio"; id: string; estrellas: number; texto?: string };
 
 /** Modos de PORTAL. Cada uno tiene sus instrucciones en src/ai/prompts/modos.ts. */
 export type ModoAI = "preguntar" | "detective" | "assets" | "libre";
@@ -62,8 +89,8 @@ export type Nivel = {
   /** Lo que pasa en la terminal la primera vez que el chico llega a este nivel. */
   intro?: Guion;
   ai?: ConfigAI;
-  /** Si el nivel corre dentro de la Terminal Tortuga (HTML), su número de nivel ahí (0-5). */
-  nivelTortuga?: number;
+  /** Desafíos de figuras (ids de src/game/desafios) que se abren en este nivel. */
+  desafios?: string[];
 };
 
 /** Ayuda de tipos para escribir un nivel: `export default definirNivel({ ... })`. */

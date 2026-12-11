@@ -12,7 +12,7 @@
     "db:migrate": "drizzle-kit migrate",
     "db:studio": "drizzle-kit studio",
     "crear-docente": "node --env-file=.env.local scripts/crear-docente.mjs",
-    "tortuga": "node scripts/generar-tortuga.mjs",
+    "tortuga": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/generar-tortuga.mjs",
     "niveles": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/niveles.ts",
     "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test 'test/**/*.test.ts'"
   },
