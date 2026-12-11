@@ -154,6 +154,5 @@ Estado hoy: ElevenLabs tiene una primera implementación (efectos y música) que
 
 1. En Vercel: crear el proyecto desde este repo y sumar **Neon** (Marketplace) y **Blob** (Storage). Eso crea `DATABASE_URL` y `BLOB_READ_WRITE_TOKEN`.
 2. Agregar `SESSION_SECRET` (`openssl rand -base64 32`) y, si se quiere, `AI_MODEL`. En Vercel, el AI Gateway autentica solo; en local hace falta `AI_GATEWAY_API_KEY`.
-3. `vercel env pull .env.local`, `npm install`, `npm run db:migrate`.
-4. `npm run crear-docente -- matias Matias 1234 "Clase 1"` (lee `DATABASE_URL` de `.env.local`).
-5. `npm run dev` y entrar en http://localhost:3000.
+3. Las migraciones se aplican solas en cada build (`scripts/migrar.mjs`, antes de `next build`). Si `PRIMER_DOCENTE_USUARIO` y `PRIMER_DOCENTE_PIN` están cargadas y no hay ningún docente, crea el primero.
+4. En local: `vercel env pull .env.local`, `npm install`, `npm run dev` y entrar en http://localhost:3000. Para crear otro docente a mano: `npm run crear-docente -- usuario Nombre 1234 "Clase 1"`.
