@@ -2,6 +2,8 @@ import { desc, eq } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requerirDocente } from "@/lib/auth/dal";
 import { nivelPorId, rango } from "@/game/levels";
+import Link from "next/link";
+import { salir } from "../entrar/actions";
 import { crearChico } from "./actions";
 
 /**
@@ -27,7 +29,15 @@ export default async function Docente() {
   const campo = "bg-transparent border border-fosforo px-2";
   return (
     <main className="p-6 max-w-3xl mx-auto w-full flex flex-col gap-6">
-      <h1>PANEL DOCENTE · {docente.nombreVisible}</h1>
+      <header className="flex justify-between items-center">
+        <h1>PANEL DOCENTE · {docente.nombreVisible}</h1>
+        <nav className="flex gap-3 opacity-80">
+          <Link href="/jugar">[jugar]</Link>
+          <form action={salir}>
+            <button>[salir]</button>
+          </form>
+        </nav>
+      </header>
       <table className="w-full text-left">
         <thead>
           <tr>
