@@ -12,6 +12,7 @@ import { z } from "zod";
 import { db, schema } from "@/db";
 import { usuarioActual } from "@/lib/auth/dal";
 import { obtenerProgreso } from "@/game/progression";
+import { nivelPorId } from "@/game/levels";
 import { armarPrompt } from "@/ai/prompts";
 import { herramientasPara } from "@/ai/herramientas";
 import { consumirCupo, sumarTokens } from "@/ai/limites";
@@ -51,7 +52,10 @@ export async function POST(req: Request) {
     .where(eq(schema.mensajes.conversacionId, conversacionId))
     .orderBy(asc(schema.mensajes.creadoEn));
 
-  const tools = herramientasPara(usuario.id, progreso.desbloqueos);
+  const nivel = nivelPorId(progreso.nivel);
+  if (!nivel.ai) return new Response("En este nivel PORTAL está descansando", { status: 403 });
+  const tools = herramientasPara(usuario.id, progreso.desbloqueos, nivel);
+  const pedido = mensaje.parts?.map((p) => (p.type === "text" ? p.text : "")).join(" ");
   const mensajes = await validateUIMessages({
     messages: [
       ...anteriores.map((m) => ({ id: m.id, role: m.rol, parts: m.partes }) as UIMessage),
@@ -68,6 +72,7 @@ export async function POST(req: Request) {
       puntos: progreso.puntos,
       desbloqueos: progreso.desbloqueos,
       juego: progreso.estado?.juego,
+      pedido,
     }),
     messages: await convertToModelMessages(mensajes),
     tools,

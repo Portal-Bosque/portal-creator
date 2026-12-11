@@ -25,6 +25,8 @@ La Terminal Tortuga se está convirtiendo en una app tipo chat para chicos, con 
 
 - [`docs/arquitectura.md`](docs/arquitectura.md): cómo está armada y cómo levantarla.
 - [`docs/tareas.md`](docs/tareas.md): tareas high level, en orden.
+- [`docs/niveles.md`](docs/niveles.md): cómo agregar o cambiar niveles, armar otras versiones del juego y cómo entra la AI.
+- [`docs/prototipos/intro-portal.html`](docs/prototipos/intro-portal.html): prototipo navegable de la aparición de PORTAL.
 
 ## Documentos
 

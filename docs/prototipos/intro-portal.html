@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Modo AI: la introducción</title>
+<meta name="claude:search" content="Prototipo navegable de la introducción al modo AI de una terminal retro de fósforo verde para chicos. Se recorre escena por escena cómo aparece PORTAL, la compañera AI en color ámbar, y cómo el chico aprende a pedir, predecir, probar y mejorar. Al costado, notas de diseño de cada escena.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=VT323&family=Atkinson+Hyperlegible:wght@400;700&display=swap">
+<style>
+/* VOICE: un juego que se descubre; misterioso y cálido, nunca escolar
+   IDEA: un monitor CRT de los 80 donde algo se despierta adentro
+   PICTURE: la terminal misma, grande, con su scanline y el ámbar de PORTAL
+   COLOUR and TYPE: fósforo verde #33ff66 sobre #031a08, ámbar #ffb000 solo para la AI; VT323 + Atkinson Hyperlegible en las notas
+   LAYOUT: terminal a la izquierda, notas de la escena a la derecha; en celular se apilan */
+:root{color-scheme:dark;--bg:#020d04;--crt:#031a08;--g:#33ff66;--gd:#7fd99a;--a:#ffb000;--ink:#d8f5df;--mut:#8fb79a;--line:#174d24}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 'Atkinson Hyperlegible',system-ui,sans-serif;overflow-x:clip}
+header{padding:28px max(4vw,16px) 8px;max-width:1360px;margin:0 auto}
+h1{font:400 clamp(34px,4.4vw,52px)/1.05 'VT323',monospace;color:var(--g);margin:0;text-wrap:balance;text-shadow:0 0 12px #33ff6655}
+header p{margin:6px 0 0;color:var(--mut);max-width:70ch}
+main{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:24px;padding:16px max(4vw,16px) 40px;max-width:1360px;margin:0 auto}
+@media(max-width:980px){main{grid-template-columns:minmax(0,1fr)}}
+.mon{background:#0b130d;border-radius:22px;padding:18px;box-shadow:inset 0 0 0 2px #1c2a1f,0 20px 50px #000a}
+.term{position:relative;background:var(--crt);color:var(--g);font:22px/1.22 'VT323',monospace;border-radius:12px;height:620px;display:flex;flex-direction:column;padding:14px;gap:8px;overflow:hidden;text-shadow:0 0 6px #33ff6640}
+.term::after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(#0000 0 2px,#0004 2px 3px);border-radius:12px}
+.bar{display:flex;justify-content:space-between;gap:12px;background:var(--g);color:var(--crt);padding:1px 10px;text-shadow:none;flex-wrap:wrap}
+.scr{flex:1;border:2px solid var(--g);padding:10px 14px;overflow-y:auto;display:flex;flex-direction:column;gap:4px;scrollbar-width:thin;scrollbar-color:var(--g) var(--crt)}
+.l{white-space:pre-wrap;margin:0}
+.ai{color:var(--a);text-shadow:0 0 6px #ffb00050}
+.tag{background:var(--a);color:var(--crt);padding:0 5px;margin-right:8px;text-shadow:none}
+.dim{color:var(--gd)}.hint{color:var(--gd)}.hint b{color:var(--a);font-weight:400;border-bottom:2px dotted var(--a)}
+.ok{color:#b6ffc8;font-size:26px}.warn{color:var(--a);background:#ffb00018}
+.big{font-size:30px}
+.inl{display:flex;gap:8px;align-items:center}
+.inl input{flex:1;background:transparent;border:0;border-bottom:2px solid currentColor;color:inherit;font:inherit;outline:none;text-shadow:inherit;padding:0}
+.inl input::placeholder{color:#33ff6670}
+.inl.ai input::placeholder{color:#ffb00080}
+.ch{display:flex;flex-direction:column;gap:6px;padding:4px 0 4px 16px}
+.ch button,.tbtn{font:inherit;color:var(--a);background:transparent;border:2px solid var(--a);padding:4px 12px;text-align:left;cursor:pointer;min-height:40px;text-shadow:inherit}
+.ch button:hover,.ch button:focus-visible,.tbtn:hover{background:var(--a);color:var(--crt);outline:none}
+.ch button[disabled]{opacity:.35;cursor:default}.ch button.sel{opacity:1;background:var(--a);color:var(--crt)}
+.box{border:2px dashed var(--a);color:var(--a);padding:8px 12px;display:flex;flex-direction:column;gap:4px;margin:4px 0}
+.lab{align-self:flex-start;background:var(--a);color:var(--crt);padding:0 6px;text-shadow:none}
+.code{font-size:26px}
+.trio{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:4px 0}
+.trio div{border:2px solid var(--a);color:var(--a);padding:6px 8px;white-space:pre;font-size:18px;line-height:1.05;overflow:hidden}
+.trio b{display:block;font-weight:400;font-size:22px;margin-bottom:4px}
+.meter{display:flex;gap:10px;flex-wrap:wrap;margin:4px 0}
+.meter span{border:2px solid #ffb00060;color:#ffb00070;padding:0 10px;transition:.2s}
+.meter span.on{border-color:var(--a);background:var(--a);color:var(--crt);text-shadow:none}
+.diff .old{color:var(--gd);text-decoration:line-through}.diff mark{background:var(--a);color:var(--crt);padding:0 3px}
+canvas{display:block;border:2px solid var(--g);max-width:100%;image-rendering:pixelated}
+.cur{display:inline-block;width:.6em;background:var(--g);animation:bl 1s steps(1) infinite}
+@keyframes bl{50%{opacity:0}}
+.glitch{animation:gl .12s steps(2) 8}
+@keyframes gl{0%{transform:translate(3px,-2px);filter:hue-rotate(60deg) brightness(1.4)}100%{transform:translate(-3px,2px);filter:none}}
+.ctl{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px;align-items:center}
+.btn{font:700 16px 'Atkinson Hyperlegible',sans-serif;min-height:44px;padding:0 18px;border-radius:10px;border:2px solid var(--g);background:transparent;color:var(--g);cursor:pointer}
+.btn.pri{background:var(--g);color:var(--crt)}
+.btn:focus-visible{outline:3px solid var(--a);outline-offset:2px}
+.ctl small{color:var(--mut);margin-left:auto}
+aside{display:flex;flex-direction:column;gap:16px}
+ol.sc{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
+ol.sc button{width:100%;text-align:left;font:16px/1.25 'Atkinson Hyperlegible',sans-serif;color:var(--mut);background:transparent;border:0;border-left:3px solid var(--line);padding:7px 10px;cursor:pointer;min-height:40px}
+ol.sc button[aria-current=step]{color:var(--g);border-left-color:var(--g);background:#33ff660d;font-weight:700}
+ol.sc button:hover{color:var(--ink)}
+.notes{border-top:2px solid var(--line);padding-top:14px}
+.notes h2{font:400 32px/1.05 'VT323',monospace;color:var(--g);margin:0 0 10px}
+.notes h3{font-size:14px;margin:14px 0 2px;color:var(--a)}
+.notes p{margin:0;font-size:16px}
+@media(max-width:600px){.term{height:560px;font-size:19px}.code{font-size:21px}.trio{grid-template-columns:minmax(0,1fr)}.ctl small{display:none}}
+@media(prefers-reduced-motion:reduce){.glitch,.cur{animation:none}}
+</style>
+</head>
+<body>
+<header>
+<h1>Modo AI: así conoce un chico a PORTAL</h1>
+<p><strong>Objetivo:</strong> que el chico aprenda a iterar, a pensar qué pedir y cómo pedirlo. Prototipo navegable de la introducción, del desbloqueo al primer ciclo completo. Escribí en la terminal o tocá <strong>Seguir</strong> (Enter) para usar la respuesta sugerida. Las respuestas de PORTAL acá son guion fijo.</p>
+</header>
+<main>
+<section>
+<div class="mon">
+<div class="term" id="term">
+<div class="bar"><span>TORTUGA.EXE</span><span id="barR">NIVEL 6</span></div>
+<div class="scr" id="scr" aria-live="polite"></div>
+<div class="bar"><span id="barL">NIVEL 6/10</span><span id="chis"></span></div>
+</div>
+</div>
+<div class="ctl">
+<button class="btn" id="prev">Escena anterior</button>
+<button class="btn pri" id="go">Seguir</button>
+<button class="btn" id="next">Escena siguiente</button>
+<button class="btn" id="again">Repetir escena</button>
+<small>Tocar la pantalla acelera el texto</small>
+</div>
+</section>
+<aside>
+<ol class="sc" id="list"></ol>
+<div class="notes" id="notes"></div>
+</aside>
+</main>
+<script>
+{
+const $=s=>document.querySelector(s), scr=$('#scr'), term=$('#term');
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const V={nombre:'Sofi',pred:'A',predT:'cada manzana la hace un poquito más rápida',gusto:1};
+let tok=0, cur=0, fast=false, waiter=null, ended=false, chispas=null;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fill=s=>s.replace(/\{(\w+)\}/g,(_,k)=>V[k]);
+class Stop{}
+const chk=m=>{if(m!==tok)throw new Stop()};
+const sleep=(ms,m)=>new Promise(r=>setTimeout(r,fast?Math.min(ms,40):ms)).then(()=>chk(m));
+const down=()=>{scr.scrollTop=scr.scrollHeight};
+function add(html,cls='l'){const d=document.createElement('div');d.className=cls;d.innerHTML=html;scr.appendChild(d);down();return d}
+function setChis(n){chispas=n;$('#chis').textContent=n==null?'MAESTRO/A TORTUGA · 210 PTS':'CHISPAS '+'■'.repeat(Math.round(n/2))+'□'.repeat(10-Math.round(n/2))+' '+n+'/20'}
+function score(t){t=' '+t.toLowerCase().replace(/^\s*preguntar/,'')+' ';return{que:/(velocidad|rápid|rapid|lent|despacio|manzana|vida|largo|larga|color|pared|obst|puntaje|punto|grande)/.test(t),cuando:/(cuando|cada vez|cada |\bsi\b|al comer|al tocar|siempre|después|despues|al principio)/.test(t),cuanto:/(\d|poquito|un poco|mucho|doble|triple|\bdos\b|\btres\b|bastante|apenas|mitad)/.test(t)}}
+const nOn=s=>s.que+s.cuando+s.cuanto;
+
+// --- pasos ---
+const S={
+async out(m,text,cls='l'){text=fill(text);
+  if(cls.includes('ai')){const d=add('<span class="tag">PORTAL</span><span></span>',cls);const sp=d.lastChild;
+    if(RM){sp.textContent=text;return}
+    for(let i=0;i<text.length;i+=2){if(fast){sp.textContent=text;break}sp.textContent=text.slice(0,i+2);down();await sleep(22,m)}
+    down();await sleep(260,m)}
+  else{add(esc(text).replace(/\[\[(.+?)\]\]/g,'<b>$1</b>'),cls);await sleep(180,m)}},
+async kid(m,{ghost,prompt='C:\\TORTUGA>',free,store,ai}){ended=false;
+  const d=add(`<span>${esc(prompt)}</span><input aria-label="Escribí en la terminal" autocomplete="off" spellcheck="false" placeholder="${esc(ghost)}">`,'l inl'+(ai?' ai':''));
+  const inp=d.querySelector('input');setTimeout(()=>inp.focus({preventScroll:true}),30);
+  let mt=null;if(free==='meter'){mt=add('<span>QUÉ</span><span>CUÁNDO</span><span>CUÁNTO</span>','meter');scr.insertBefore(mt,d);
+    const up=()=>{const s=score(inp.value||'');[s.que,s.cuando,s.cuanto].forEach((v,i)=>mt.children[i].classList.toggle('on',v))};inp.addEventListener('input',up)}
+  const val=await new Promise(r=>{waiter=()=>r(inp.value.trim()||ghost);inp.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();waiter()}})});
+  waiter=null;chk(m);if(mt){const s=score(val);[s.que,s.cuando,s.cuanto].forEach((x,i)=>mt.children[i].classList.toggle('on',x))}const v=free?val:ghost;d.innerHTML=`<span>${esc(prompt)}${esc(v)}</span>`;if(store)V[store]=v;await sleep(250,m);return v},
+async choice(m,opts,store){const d=add('','ch');
+  const i=await new Promise(r=>{opts.forEach((o,k)=>{const b=document.createElement('button');b.textContent=(k+1)+' · '+o;b.onclick=()=>r(k);d.appendChild(b)});d.firstChild.focus({preventScroll:true});waiter='choice'});
+  waiter=null;chk(m);[...d.children].forEach((b,k)=>{b.disabled=true;if(k===i)b.classList.add('sel')});if(store)V[store]=i;await sleep(300,m);return i},
+async glitch(m){term.classList.remove('glitch');void term.offsetWidth;term.classList.add('glitch');
+  const ls=[];for(let i=0;i<3;i++){ls.push(add([...Array(40)].map(()=>'▓▒░█#@%'[Math.random()*7|0]).join(''),'l ai'));await sleep(140,m)}
+  await sleep(300,m);ls.forEach(x=>x.remove())},
+async portal(m){const fr=[`        .`,`       (*)`,`      ( . )\n     (  *  )\n      ( . )`,`     .-~~~-.\n    (  . .  )\n   (  ( * )  )\n    (  ' '  )\n     '-~~~-'`,`   .-~~~~~~~-.\n  ( .-~~~~~-. )\n ( (  P O R  ) )\n ( (  T A L  ) )\n  ( '-~~~~~-' )\n   '-~~~~~~~-'`];
+  const d=add('','l ai big');for(const f of fr){d.textContent=f;down();await sleep(260,m)}},
+async snake(m){const W=26,H=9,C=18;const c=document.createElement('canvas');c.width=W*C;c.height=H*C;c.setAttribute('aria-label','La viborita juega sola: come manzanas y acelera');scr.appendChild(c);
+  const lbl=add('','l dim');const x=c.getContext('2d');let sn=[[5,4],[4,4],[3,4]],ap=[[12,4],[18,2],[9,7],[22,6]],ai=0,vel=3;
+  const draw=()=>{x.fillStyle='#031a08';x.fillRect(0,0,c.width,c.height);x.fillStyle='#ffb000';const a=ap[ai];if(a)x.fillRect(a[0]*C+4,a[1]*C+4,C-8,C-8);x.fillStyle='#33ff66';sn.forEach(([i,j],k)=>x.fillRect(i*C+1,j*C+1,C-2,C-2));lbl.textContent='velocidad: '+vel+'   '+'▮'.repeat(vel);down()};
+  while(ai<ap.length){const [hx,hy]=sn[0],a=ap[ai];let dx=Math.sign(a[0]-hx),dy=0;if(!dx)dy=Math.sign(a[1]-hy);const n=[hx+dx,hy+dy];sn.unshift(n);
+    if(n[0]===a[0]&&n[1]===a[1]){ai++;vel++}else sn.pop();draw();await sleep(Math.max(40,330-vel*40),m)}
+  await sleep(400,m)},
+async html(m,h){add(fill(h),'l');await sleep(350,m)},
+async chis(m,to){const from=chispas??0;if(to>from){for(let n=from;n<=to;n++){setChis(n);await sleep(40,m)}}else setChis(to);await sleep(200,m)}
+};
+
+const ai='l ai';
+const SC=[
+{t:'La señal',pre:[['C:\\TORTUGA>juego viborita','l'],['VIBORITA.EXE · desafío final: llegar a largo 15 usando tus reglas','l dim'],['████ LARGO 15 ████  ¡DESAFÍO COMPLETO!','l ok'],['+40 puntos. Total: 210 · Rango: MAESTRO/A TORTUGA','l']],
+ run:async m=>{setChis(null);await sleep(900,m);await S.glitch(m);
+  await S.out(m,'▒▒ ERROR 0xP0RT4L: señal desconocida en C:\\PORTAL ▒▒','l warn');
+  await S.out(m,'Algo se despertó cuando terminaste la viborita.','l dim');
+  await S.out(m,'Para ver qué es, escribí:  [[abrir portal]]','l hint');
+  await S.kid(m,{ghost:'abrir portal'});await S.portal(m)},
+ n:['El desbloqueo no es un cartel de “¡nivel nuevo!”. Justo cuando el chico gana el desafío final de la viborita, la terminal falla y aparece una señal desconocida. Abrir el portal es decisión suya.','El modo AI se gana después de seis niveles de programar a mano, y llega como un personaje con misterio, no como un botón mágico. La curiosidad hace que lean lo que viene.','Todo es guion fijo, sin AI todavía. Dura menos de 15 segundos.']},
+{t:'PORTAL despierta',pre:[],
+ run:async m=>{await S.portal(m);
+  await S.out(m,'...¿hola?',ai);await S.out(m,'¡Funciona! Hola. Me llamo PORTAL.',ai);
+  await S.out(m,'Estuve todo este tiempo adentro de la terminal, mirando cómo programabas la tortuga y la viborita.',ai);
+  await S.out(m,'¿Cómo te llamás?',ai);
+  await S.out(m,'Conmigo podés escribir normal, como en un chat.','l hint');
+  const v=await S.kid(m,{ghost:'Sofi',prompt:'?> ',free:true,store:'nombre',ai:true});V.nombre=v.replace(/^(me llamo|soy)\s+/i,'').split(/\s+/).slice(0,2).join(' ').slice(0,18)||'creador/a';
+  await S.out(m,'¡Hola, {nombre}! Lindo nombre para alguien que ya sabe programar.',ai);
+  await S.out(m,'¿Viste? Me escribiste sin comando y te entendí. Eso es lo nuevo: yo entiendo palabras normales.',ai);
+  await S.out(m,'Pero tu juego sigue entendiendo solo comandos. Y los comandos los escribís vos.',ai)},
+ n:['Por primera vez la terminal acepta texto libre: el prompt cambia de C:\\TORTUGA> a ?> en ámbar. PORTAL pregunta el nombre y lo usa de ahí en adelante.','El chico descubre la frontera que va a cruzar todo el tiempo: la AI entiende lenguaje normal, el juego solo entiende comandos exactos.','Primera llamada real a la AI, con un system prompt corto: sos PORTAL, hablás con chicos de 8 a 12, frases cortas, en rioplatense. Si el nombre es raro o grosero, PORTAL lo llama “creador/a”.']},
+{t:'Lo que PORTAL es (y no es)',pre:[],
+ run:async m=>{await S.out(m,'Antes de trabajar juntos, {nombre}, tres verdades sobre mí:',ai);
+  await S.html(m,'<div class="box"><span class="lab">TRES VERDADES</span><span>1. NO SOY UNA PERSONA. Soy un programa que aprendió a escribir leyendo muchísimos textos.</span><span>2. A VECES ME EQUIVOCO, aunque suene muy segura.</span><span>3. YO PROPONGO, VOS DECIDÍS. Nunca toco tu juego: si querés usar una idea mía, la escribís vos.</span></div>');
+  await S.out(m,'¿Querés preguntarme algo sobre esto?',ai);
+  const i=await S.choice(m,['Ok, entendido','¿Cómo sé si te equivocás?','¿Sos una persona de verdad?']);
+  await S.out(m,['¡Bien! Igual te lo voy a recordar cada tanto.','Probando. Por eso, antes de usar una idea mía, vas a decir qué creés que va a pasar. Si pasa otra cosa, ¡me agarraste!','No. No tengo cuerpo, ni me acuerdo de ayer, ni siento cosas. Hablo como persona porque aprendí de textos que escribieron personas.'][i],ai);
+  await S.out(m,'Una cosa más: mi energía es limitada.',ai);await S.chis(m,20);
+  await S.out(m,'Tenés 20 CHISPAS por día. Cada pregunta gasta una. Pedir bien es ahorrar chispas.',ai);
+  await S.out(m,'Comando nuevo:  [[preguntar <lo que quieras>]]','l hint');await S.out(m,'Y para ver cuánta energía te queda:  [[chispas]]','l hint')},
+ n:['PORTAL se presenta con tres verdades fijas y deja que el chico le pregunte algo. Después aparecen las chispas en la barra de abajo.','Alfabetización AI desde el primer minuto: no es una persona, se equivoca y el chico tiene el control. Las chispas hacen que cada pregunta valga algo y premian pensar antes de pedir.','Las tres verdades son texto fijo, no las genera la AI, así son siempre iguales. Las chispas son un límite diario por chico que se ajusta en el panel docente.']},
+{t:'Primer pedido: “hacelo mejor”',pre:[],
+ run:async m=>{setChis(20);await S.out(m,'Probemos. Pedime algo para tu viborita, {nombre}.',ai);
+  await S.out(m,'Escribí [[preguntar]] y lo que quieras.','l hint');
+  const v=await S.kid(m,{ghost:'preguntar hacelo mejor',free:true,store:'p1'});await S.chis(m,19);
+  const p=v.replace(/^\s*preguntar\s*/i,'')||'hacelo mejor';
+  if(nOn(score(p))>=2)await S.out(m,'¡Uh, ese pedido ya está muy bien armado! Guardalo. Pero primero mirá lo que pasa con uno vago, como “hacelo mejor”. Se me ocurren tres cosas:',ai);
+  else await S.out(m,'Mmm. “'+p+'” puede ser muchas cosas. Tuve que adivinar, y se me ocurrieron tres:',ai);
+  await S.html(m,'<div class="trio"><div><b>A · MÁS RÁPIDA</b>  ≡≡ooo@\n\n velocidad 9</div><div><b>B · MÁS MANZANAS</b> @  ooo  @\n  @     @\n @   @</div><div><b>C · CON PAREDES</b>######\n#  ooo@\n######</div></div>');
+  await S.out(m,'¿Cuál querías vos? Yo no sé. Cuando un pedido es vago, adivino. Y adivinando me equivoco mucho.',ai);
+  await S.out(m,'Por eso existe el PEDIDÓMETRO. Un buen pedido dice tres cosas:',ai);
+  await S.html(m,'<div class="meter"><span class="on">QUÉ cambia</span><span class="on">CUÁNDO pasa</span><span class="on">CUÁNTO</span></div>')},
+ n:['El chico hace su primer pedido. Casi todos empiezan con algo vago, y está bien: PORTAL no corrige ni da un sermón, muestra las tres cosas distintas que podría haber entendido.','Entender que la AI adivina cuando el pedido es vago es la lección más importante de promptear. Verlo con tres dibujos se entiende mejor que cualquier explicación.','Si al pedido le faltan dos o más partes, PORTAL no propone ninguna regla: muestra interpretaciones. La chispa se gasta igual, para que se sienta el costo.']},
+{t:'La receta de un buen pedido',pre:[],
+ run:async m=>{setChis(19);await S.out(m,'Probá de nuevo. Mirá cómo se prende el pedidómetro mientras escribís.',ai);
+  const v=await S.kid(m,{ghost:'preguntar que vaya un poco más rápido cada vez que come una manzana',free:'meter',store:'p2'});
+  await S.chis(m,18);let s=score(v),k=0;
+  const ask=[['cuanto','¿Cuánto más rápido? ¿Un poquito o mucho?','un poquito'],['cuando','¿Cuándo querés que pase? ¿Todo el tiempo o cuando pasa algo?','cada vez que come una manzana'],['que','¿Qué querés que cambie? ¿La velocidad, el largo, las manzanas?','la velocidad']];
+  for(const [key,q,g] of ask){if(!s[key]&&k<2){k++;await S.out(m,'Casi. '+q,ai);await S.kid(m,{ghost:g,prompt:'?> ',free:true,ai:true});s[key]=true}}
+  await S.out(m,k?'¡Ahora sí te entendí!':'¡Pedido perfecto! Tiene QUÉ, CUÁNDO y CUÁNTO. Te entendí a la primera.',ai);
+  await S.out(m,'Tengo una idea de regla para vos. Pero no la voy a poner yo...',ai)},
+ n:['El chico reescribe el pedido y el pedidómetro se prende en vivo: QUÉ, CUÁNDO y CUÁNTO. Si falta algo, PORTAL repregunta una sola cosa por vez.','El medidor hace visible algo invisible, lo que le falta a un pedido, antes de gastar una chispa. Repreguntar en vez de adivinar es justo lo que queremos que el chico aprenda a esperar de una AI.','En el prototipo el medidor busca palabras clave. En la app puede ser una clasificación barata de la AI o reglas simples. La repregunta la escribe PORTAL.']},
+{t:'Predecir antes de usar',pre:[],
+ run:async m=>{setChis(18);await S.out(m,'Esta es mi propuesta:',ai);
+  await S.html(m,'<div class="box"><span class="lab">REGLA PROPUESTA</span><span class="code">si come_manzana [ velocidad = velocidad + 1 ]</span><span class="dim">si come_manzana  → cada vez que come una manzana\nvelocidad + 1   → la caja velocidad sube 1</span></div>');
+  await S.out(m,'Todavía no la agregué. Primero: ¿qué creés que va a pasar?',ai);
+  const o=['Cada manzana la hace un poquito más rápida','Va rápido desde el principio','Se hace más larga'];
+  const i=await S.choice(m,o);V.pred='ABC'[i];V.predT=o[i].toLowerCase();
+  await S.out(m,'Anotado: “{predT}”. Ahora escribila vos.',ai);
+  await S.out(m,'Las ideas de PORTAL no entran solas: las escribís vos.','l hint');
+  await S.kid(m,{ghost:'regla si come_manzana [ velocidad = velocidad + 1 ]'});
+  await S.out(m,'Regla 5 agregada. (idea de PORTAL, escrita por {nombre})','l')},
+ n:['PORTAL propone una sola regla y la explica parte por parte, pero no la agrega. Antes, el chico predice qué va a pasar. Después la escribe él.','Predecir obliga a leer la regla y entenderla. Escribirla a mano lo mantiene como autor y repasa la sintaxis del si. Las reglas quedan marcadas “idea de PORTAL” para el docente.','La primera vez la predicción es de opción múltiple: la AI genera la regla junto con una opción correcta y dos creíbles. Desde la tercera vez pasa a texto libre.']},
+{t:'Probar y comparar',pre:[],
+ run:async m=>{setChis(18);await S.kid(m,{ghost:'juego viborita'});await S.snake(m);
+  await S.out(m,'FIN · largo 7 · velocidad 3 → 7','l');
+  await S.out(m,'Vos dijiste: “{predT}”.',ai);
+  if(V.pred==='A'){await S.out(m,'Y pasó eso: cada manzana subió la velocidad 1.',ai);await S.out(m,'¡PREDIJISTE BIEN!  +5 puntos','l ok')}
+  else{await S.out(m,'Pasó otra cosa: cada manzana subió la velocidad 1. ¿Ves en qué parte de la regla dice eso? Mirá: velocidad + 1.',ai);await S.out(m,'+2 puntos por predecir. Equivocarse también enseña.','l ok')}},
+ n:['El chico juega con su regla nueva y el juego compara lo que predijo con lo que pasó. Acertar da puntos; errarle también suma un poco.','El ciclo se cierra comparando lo que pensó con lo que vio. Cuando no acierta, PORTAL señala la parte de la regla que lo explica, en lugar de dar la respuesta.','La comparación la hace el juego midiendo la caja velocidad antes y después, no la AI. Así siempre es correcta.']},
+{t:'Mejorar: cambiar una sola cosa',pre:[],
+ run:async m=>{setChis(18);await S.out(m,'¿Y? ¿Cómo quedó tu viborita, {nombre}?',ai);
+  const i=await S.choice(m,['Está perfecta','Todavía es muy fácil','Se pone demasiado rápida']);
+  if(i===0)await S.out(m,'¡Genial! Secreto de creador: casi nada sale perfecto de una. Probemos cambiar una cosa y comparar.',ai);
+  const g=i===2?'preguntar que no pase de velocidad 8':'preguntar que suba el doble cada vez que come';
+  await S.out(m,'Regla de oro: cambiá UNA sola cosa por vez. Así sabés qué hizo cada cambio.',ai);
+  await S.kid(m,{ghost:g});await S.chis(m,17);
+  await S.out(m,i===2?'Te propongo sumar un tope. Tu regla anterior queda igual:':'Cambié una sola cosa de tu regla:',ai);
+  await S.html(m,i===2?'<div class="box diff"><span class="lab">REGLA NUEVA</span><span class="code">si come_manzana [ velocidad = velocidad + 1 ]</span><span class="code"><mark>si velocidad &gt; 8 [ velocidad = 8 ]</mark></span></div>':'<div class="box diff"><span class="lab">ANTES → DESPUÉS</span><span class="code old">si come_manzana [ velocidad = velocidad + 1 ]</span><span class="code">si come_manzana [ velocidad = velocidad + <mark>2</mark> ]</span></div>');
+  await S.out(m,'¿Qué creés que va a cambiar ahora? Predecí, escribila y probá.',ai)},
+ n:['PORTAL pregunta cómo quedó y el chico pide un ajuste. La propuesta muestra el antes y el después con el cambio resaltado.','Iterar es el objetivo del taller. Cambiar una sola cosa por vez es el método científico en versión chicos, y el resaltado muestra exactamente qué se tocó.','PORTAL recibe la regla anterior y lo que dijo el chico. Su system prompt le pide el cambio más chico posible, y que lo muestre como antes y después.']},
+{t:'Tu primer ciclo',pre:[],
+ run:async m=>{setChis(17);await S.out(m,'Eso que hiciste tiene nombre. Es el ciclo de un creador:',ai);
+  await S.html(m,'<div class="box" style="align-items:center"><span class="code">PEDIR  →  PREDECIR  →  PROBAR  →  MEJORAR</span><span>↑_________________________________↓</span></div>');
+  await S.out(m,'INSIGNIA NUEVA: PRIMER CICLO CON PORTAL  +20 puntos','l ok');
+  await S.out(m,'ayuda · comandos nuevos','l');
+  await S.out(m,'  [[preguntar <algo>]]   pedirle una idea a PORTAL\n  [[chispas]]            ver cuánta energía queda\n  [[historial]]          tus pedidos y cómo los mejoraste','l hint');
+  await S.out(m,'Nos vemos en el próximo desafío, {nombre}. Te voy a esconder un error en una regla, a ver si me agarrás.',ai)},
+ n:['Cierre: el ciclo con nombre, una insignia y los comandos nuevos en ayuda. PORTAL deja un adelanto del nivel 7.','Ponerle nombre al ciclo lo vuelve algo que se puede repetir. El adelanto del detective de errores refuerza que la AI se equivoca y que el chico la puede agarrar.','historial guarda cada pedido junto con su versión mejorada. Es lo que el docente ve en el panel para conversar con cada chico.']}
+];
+
+$('#list').innerHTML=SC.map((s,i)=>`<li><button data-i="${i}">${i+1}. ${esc(s.t)}</button></li>`).join('');
+$('#list').onclick=e=>{const b=e.target.closest('button');if(b)go(+b.dataset.i)};
+function notes(i){const s=SC[i];$('#notes').innerHTML=`<h2>${i+1}. ${esc(s.t)}</h2><h3>Qué ve el chico</h3><p>${esc(s.n[0])}</p><h3>Por qué así</h3><p>${esc(s.n[1])}</p><h3>Detrás de escena</h3><p>${esc(s.n[2])}</p>`;
+  document.querySelectorAll('#list button').forEach((b,k)=>k===i?b.setAttribute('aria-current','step'):b.removeAttribute('aria-current'))}
+async function go(i){i=Math.max(0,Math.min(SC.length-1,i));cur=i;const m=++tok;fast=false;ended=false;waiter=null;scr.innerHTML='';notes(i);
+  if(location.hash!=='#escena-'+(i+1))history.replaceState(null,'','#escena-'+(i+1));
+  $('#barR').textContent=i===0?'NIVEL 6':'MODO AI';$('#barL').textContent=i===0?'NIVEL 6/10':'NIVEL 6/10 · MODO AI';
+  for(const [t,c] of SC[i].pre)add(esc(t),c);
+  try{await SC[i].run(m);chk(m);ended=true;fast=false;
+    add(i<SC.length-1?'<span class="dim">— fin de la escena · Seguir para continuar —</span>':'<span class="dim">— fin de la introducción —</span> <span class="cur">&#160;</span>','l')}catch(e){if(!(e instanceof Stop))throw e}}
+$('#go').onclick=()=>{if(typeof waiter==='function')waiter();else if(ended&&cur<SC.length-1)go(cur+1);else fast=true};
+$('#next').onclick=()=>go(cur+1);$('#prev').onclick=()=>go(cur-1);$('#again').onclick=()=>go(cur);
+term.addEventListener('click',e=>{if(!e.target.closest('input,button'))fast=true});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.tagName!=='INPUT'&&e.target.tagName!=='BUTTON'){e.preventDefault();$('#go').click()}
+  if(waiter==='choice'&&/^[1-3]$/.test(e.key)&&e.target.tagName!=='INPUT'){const b=scr.querySelectorAll('.ch:last-child button')[+e.key-1];if(b)b.click()}});
+const fromHash=()=>{const n=+(location.hash.match(/^#escena-(\d+)$/)||[])[1];return n?n-1:0};
+addEventListener('hashchange',()=>{const n=fromHash();if(n!==cur)go(n)});
+go(fromHash());
+}
+</script>
+</body>
+</html>

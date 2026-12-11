@@ -37,7 +37,11 @@ src/
     session.ts             Cookie firmada
     dal.ts                 usuarioActual(), requerirUsuario(), requerirDocente()
   game/
-    levels.ts              ★ La progresión: niveles, qué desbloquean, qué hace falta para pasar
+    niveles/catalogo/      ★ Un archivo por nivel: qué enseña, qué desbloquea, cómo se pasa, su intro y su AI
+    recorridos/            ★ Versiones del juego: qué niveles y en qué orden (ver docs/niveles.md)
+    guion/                 Intros fijas (como la aparición de PORTAL) y el motor que las recorre
+    pedidometro.ts         ★ Partes de un buen pedido (QUÉ, CUÁNDO, CUÁNTO)
+    levels.ts              El recorrido activo para el resto de la app
     progression.ts         Aplica eventos, sube de nivel, comando docente desbloquearHasta()
     commands.ts            Motor de comandos fijos (corre en el navegador)
     eventos.ts             Tipos de eventos que manda la terminal
@@ -84,7 +88,9 @@ commands.ts (navegador) ──► ¿tiene la llave? no → "No conozco ese coman
 
 ## La progresión
 
-Está definida como datos en `src/game/levels.ts`. Cada nivel tiene un `objetivo` (lo que ve el chico con `pista`), las **llaves** que desbloquea y las **condiciones** para pasar. Una llave es un texto:
+Cómo se agregan y cambian niveles, cómo se arman distintas versiones y cómo entra la AI: **[docs/niveles.md](niveles.md)**.
+
+Está definida como datos: un archivo por nivel en `src/game/niveles/catalogo/`, y recorridos en `src/game/recorridos/` que eligen y ordenan niveles. Cada nivel tiene un `objetivo` (lo que ve el chico con `pista`), las **llaves** que desbloquea y las **condiciones** para pasar. Una llave es un texto:
 
 - `cmd:repetir`: un comando de la terminal.
 - `modo:ai`, `modo:libre`: modos del asistente.
@@ -129,10 +135,10 @@ Migraciones: `npm run db:generate` después de cambiar `schema.ts`, y `npm run d
 El prompt se arma en capas (`src/ai/prompts/index.ts`):
 
 1. **Base** (`base.ts`): quién es "Portal", cómo habla (español rioplatense, frases cortas), la pedagogía (no hacer el trabajo por el chico, pedir que prediga, una pregunta por vez si el pedido es vago) y las reglas de seguridad (no pedir datos personales, contenido apto, qué hacer si el chico cuenta algo preocupante).
-2. **Modo del nivel** (`modos.ts`): preguntar, detective, assets o libre.
+2. **Modo del nivel** (`modos.ts`, elegido en `ai.modo` del nivel) más las `ai.instrucciones` propias del nivel, cómo predice el chico y qué partes le faltan al pedido según el pedidómetro.
 3. **Contexto del chico**: nombre, nivel, objetivo, comandos que conoce (para que la AI no use comandos que no conoce) y el estado actual de su juego.
 
-Las **tools** que ve la AI dependen de las llaves del chico (`herramientas.ts`). En el nivel 6 solo existe `proponerRegla`, que muestra la regla pero no la agrega: el chico la tiene que escribir. `crearSprite` aparece recién en el nivel 8, y solo si el proveedor tiene su key.
+Las **tools** que ve la AI las elige el nivel (`ai.herramientas`), y las que generan assets además piden la llave y un proveedor con key (`herramientas.ts`). En el nivel 6 existen `proponerRegla` y `repreguntar`. `proponerRegla` que muestra la regla pero no la agrega: el chico la tiene que escribir. `crearSprite` aparece recién en el nivel 8, y solo si el proveedor tiene su key.
 
 ## Servicios de assets
 

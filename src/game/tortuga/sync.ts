@@ -3,6 +3,15 @@ import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "@/db";
 import { NIVELES, llavesHasta } from "../levels";
+
+/** Posición en el recorrido del nivel que corresponde a un nivel de la Terminal Tortuga (por `nivelTortuga`). */
+function indiceDeTortuga(nivelTortuga: number) {
+  let idx = -1;
+  NIVELES.forEach((n, i) => {
+    if (n.nivelTortuga !== undefined && n.nivelTortuga <= nivelTortuga) idx = i;
+  });
+  return idx;
+}
 import { obtenerProgreso } from "../progression";
 
 /** Lo que guarda la Terminal Tortuga: nivel 0-5, comandos descubiertos, estadísticas y extras (puntos, premios). */
@@ -23,14 +32,15 @@ export async function leerTortuga(usuarioId: string): Promise<EstadoTortuga | nu
 
 /**
  * Guarda el estado de la tortuga y lo refleja en la progresión de la app:
- * el nivel 0-5 de la tortuga es el nivel n0..n5 de src/game/levels.ts. Nunca baja de nivel
+ * cada nivel del recorrido dice con `nivelTortuga` a qué nivel de la tortuga corresponde. Nunca baja de nivel
  * por esto (un docente puede haber adelantado al chico), y los puntos se quedan con el mayor.
  */
 export async function guardarTortuga(usuarioId: string, t: EstadoTortuga) {
   const p = await obtenerProgreso(usuarioId);
   const actual = NIVELES.findIndex((n) => n.id === p.nivel);
-  const idx = Math.max(actual, t.nivel);
-  const nivel = NIVELES[idx].id;
+  const idx = Math.max(actual, indiceDeTortuga(t.nivel));
+  // Si el recorrido no usa niveles de la tortuga (o el chico está fuera del recorrido), el nivel queda igual.
+  const nivel = idx >= 0 ? NIVELES[idx].id : p.nivel;
   const subio = idx > actual;
   await db()
     .update(schema.progreso)
