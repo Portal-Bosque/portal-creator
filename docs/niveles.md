@@ -116,7 +116,7 @@ Prototipo navegable de toda la introducción, con notas de diseño por escena: [
 
 ## Dónde se juega
 
-Todo el recorrido se juega en la Terminal Tortuga (`terminal-tortuga/index.html`, que la app sirve en `/jugar/tortuga`). Cuando el chico tiene `modo:ai`, se le suma PORTAL ahí mismo con `src/game/tortuga/portal-ai.ts`, que lee la definición del nivel:
+Todo el recorrido se juega en la Terminal Tortuga (`src/game/tortuga/terminal.html`, que la app sirve en `/jugar/tortuga`). Cuando el chico tiene `modo:ai`, se le suma PORTAL ahí mismo con `src/game/tortuga/portal-ai.ts`, que lee la definición del nivel:
 - reproduce la `intro` la primera vez (y guarda el contador `intro:<id>` para no repetirla);
 - `preguntar` va a `/api/portal`, que devuelve la propuesta o la repregunta como tarjetas;
 - el pedidómetro se prende mientras el chico escribe `preguntar ...` o `crear sprite ...`;

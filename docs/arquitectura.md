@@ -19,16 +19,23 @@ El progreso de cada chico se guarda en la base de datos.
 
 ## Mapa del código
 
+El mapa completo, con "dónde toco para cada cosa", está en el [README](../README.md#estructura). Acá va lo que importa para entender la arquitectura:
+
 ```
 src/
   proxy.ts                 Chequeo rápido: sin cookie → /entrar
   app/
     entrar/                Login usuario + PIN (server action)
-    jugar/                 La terminal (página del chico)
-    docente/               Panel del docente (crear chicos, ver progreso)
-    api/chat/              Modo AI: streaming con AI SDK, tools, guarda la conversación
-    api/progreso/          La terminal avisa eventos y el servidor decide si sube de nivel
+    jugar/                 Página del chico: un iframe con la Terminal Tortuga
+    jugar/tortuga/         Sirve el HTML de la tortuga con el progreso, PORTAL y la captura ya inyectados
+    docente/               Panel del docente (crear chicos, clase en vivo, terminal de cada chico)
+    api/tortuga/           La tortuga guarda su estado (nivel, comandos, puntos)
+    api/progreso/          Eventos del juego: el servidor decide si sube de nivel
+    api/portal/            PORTAL: una respuesta por pedido (propone reglas o repregunta)
     api/assets/            `crear sprite ...` desde la terminal
+    api/nivel/             Solo docentes: `ir_nivel N` para probar
+    api/eventos/           Observabilidad: lo que el chico escribe y lo que la terminal responde
+    api/cron/limpiar/      Borra eventos de más de 90 días (Vercel Cron)
   db/
     schema.ts              Tablas (ver abajo)
     index.ts               Conexión a Neon
@@ -43,8 +50,11 @@ src/
     pedidometro.ts         ★ Partes de un buen pedido (QUÉ, CUÁNDO, CUÁNTO)
     levels.ts              El recorrido activo para el resto de la app
     progression.ts         Aplica eventos, sube de nivel, comando docente desbloquearHasta()
-    commands.ts            Motor de comandos fijos (corre en el navegador)
     eventos.ts             Tipos de eventos que manda la terminal
+    tortuga/terminal.html  ★ La Terminal Tortuga (fuente). Después de editarla: npm run tortuga
+    tortuga/html.ts        Generado desde terminal.html. No se edita a mano
+    tortuga/portal-ai.ts   ★ PORTAL dentro de la tortuga: preguntar, predigo, crear sprite...
+    tortuga/sync.ts        Traduce el nivel de la tortuga (0-5) al recorrido
   ai/
     prompts/base.ts        ★ System prompt base: tono, pedagogía y seguridad para chicos
     prompts/modos.ts       ★ Instrucciones por modo (preguntar, detective, assets, libre)
@@ -54,11 +64,12 @@ src/
     modelo.ts              Qué modelo usar (AI_MODEL)
   assets/
     tipos.ts               Interfaz ProveedorAssets
-    proveedores/           spritecook, elevenlabs, suno + orden de preferencia
+    proveedores/           gateway (sprites con AI Gateway), spritecook, elevenlabs, suno + orden de preferencia
     servicio.ts            crearAsset(): cupo → proveedor → DB → Blob
+  observabilidad/          Captura en la terminal, registro en Postgres y consultas del panel
 drizzle/                   Migraciones SQL generadas
-scripts/crear-docente.mjs  Crea la primera clase y la cuenta del docente
-terminal-tortuga/          La versión actual en un solo HTML (se porta a src/game)
+scripts/                   migrar (corre en el build), crear-docente, generar-tortuga, niveles (validador)
+test/                      Tests de niveles y recorridos (npm test)
 ```
 
 Los archivos con ★ son los que más se van a tocar para ajustar el juego, y no requieren saber de la infraestructura.
@@ -66,24 +77,21 @@ Los archivos con ★ son los que más se van a tocar para ajustar el juego, y no
 ## Cómo fluye una partida
 
 ```
-Chico escribe un comando
+/jugar  ──iframe──►  /jugar/tortuga  (HTML de la tortuga + progreso + PORTAL + captura)
+                              │
+Chico escribe un comando      ▼
+        ├── comando de la tortuga → corre en el navegador (tortuga, repetir, viborita...)
+        │       └── al guardar → /api/tortuga → sync.ts traduce el nivel 0-5 al recorrido
+        │                         y progression.ts suma llaves y sube de nivel
         │
-        ▼
-commands.ts (navegador) ──► ¿tiene la llave? no → "No conozco ese comando"
-        │ sí
-        ├── comando fijo → se ejecuta ahí mismo (tortuga, viborita...)
-        │                  y avisa a /api/progreso { tipo: "comando" | "contador" | "desafio" }
-        │                                │
-        │                                ▼
-        │                  progression.ts: suma contadores, evalúa levels.ts,
-        │                  sube de nivel y agrega llaves nuevas → responde el progreso
-        │
-        ├── preguntar ... → /api/chat (solo con la llave "modo:ai")
+        ├── preguntar ... → portal-ai.ts → /api/portal (solo con la llave "modo:ai")
         │                   prompt = base + modo del nivel + contexto del chico
-        │                   tools = las que desbloqueó (proponerRegla, crearSprite...)
-        │                   guarda mensajes, suma cupo y tokens
+        │                   tools = las que elige el nivel (proponerRegla, repreguntar...)
+        │                   descuenta chispas (cupo) y suma tokens
         │
-        └── crear sprite ... → /api/assets → servicio.ts → proveedor → Vercel Blob
+        ├── crear sprite ... → /api/assets → servicio.ts → proveedor → Vercel Blob
+        │
+        └── todo lo que aparece en pantalla → captura.ts → /api/eventos (panel docente)
 ```
 
 ## La progresión
@@ -117,7 +125,7 @@ El servidor es la fuente de verdad: la terminal solo avisa lo que pasó, y `prog
 | `eventos` | Bitácora de todo: comandos, errores, subidas de nivel, uso de AI. Sirve para el panel docente y para medir cuánto tarda cada uno. |
 | `actividad_actual` | Una fila por chico con lo último que hizo y su racha de errores. Alimenta la clase en vivo y el aviso de "trabado". |
 | `resumen_dia` | Comandos, errores y tiempo activo por chico y por día (hora de Uruguay). El historial sin recorrer eventos crudos. |
-| `conversaciones` / `mensajes` | Historial del asistente (mensajes del AI SDK como JSON). |
+| `conversaciones` / `mensajes` | Historial del asistente. Hoy sin uso (lo usaba el chat anterior a la tortuga); queda para la tarea T5. |
 | `assets` | Cada sprite, sonido o música generado, con su prompt y `version_de` para ver cómo iteró el pedido. |
 | `uso_ai` | Consumo por chico y por día: mensajes, tokens y assets. |
 
