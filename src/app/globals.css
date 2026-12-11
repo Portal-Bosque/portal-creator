@@ -1,0 +1,20 @@
+@import "tailwindcss";
+
+/* Look de terminal de fósforo verde, igual que la Terminal Tortuga. */
+:root {
+  --fosforo: #33ff66;
+  --fondo: #031a08;
+}
+
+@theme inline {
+  --color-fosforo: var(--fosforo);
+  --color-fondo: var(--fondo);
+  --font-mono: var(--font-vt323), ui-monospace, monospace;
+}
+
+body {
+  background: var(--fondo);
+  color: var(--fosforo);
+  font-family: var(--font-mono);
+  text-shadow: 0 0 4px rgb(51 255 102 / 0.6);
+}

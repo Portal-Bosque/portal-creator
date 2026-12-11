@@ -19,6 +19,13 @@ Material para un taller donde chicos de 8 años en adelante aprenden a **iterar 
 - `juego viborita`: el juego de la viborita armado con **cajas** (velocidad, largo, puntaje, vidas) y **reglas** con `si` que los chicos pueden leer, cambiar y borrar (`reglas`, `regla si ...`, `borrar regla N`, `reglas originales`).
 - Comandos para el docente: `desbloquear N`, `reiniciar`.
 
+## Portal Creador (la app)
+
+La Terminal Tortuga se está convirtiendo en una app tipo chat para chicos, con login de usuario y PIN, progreso guardado y un asistente con AI que se desbloquea al avanzar. Stack de Vercel: Next.js, Neon Postgres, AI SDK + AI Gateway, Vercel Blob.
+
+- [`docs/arquitectura.md`](docs/arquitectura.md): cómo está armada y cómo levantarla.
+- [`docs/tareas.md`](docs/tareas.md): tareas high level, en orden.
+
 ## Documentos
 
 - [`docs/resumen-taller.pdf`](docs/resumen-taller.pdf): resumen de una página del taller.
