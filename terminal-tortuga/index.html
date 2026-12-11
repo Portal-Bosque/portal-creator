@@ -1,0 +1,1290 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Terminal Tortuga</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=VT323&display=swap">
+<style>
+/* Layout: un monitor CRT de fósforo verde. Barra DOS arriba, terminal y pantalla de la tortuga en dos ventanas de doble línea, barra de estado abajo. */
+:root {
+  --fondo: #020604;
+  --vidrio: #04100a;
+  --vidrio-centro: #062012;
+  --fosforo: #3dff7a;
+  --fosforo-tenue: #5cc785;
+  --fosforo-oscuro: #0b3a1d;
+  --ambar: #ffb52e;
+  --rojo: #ff5f57;
+  --f-mono: "VT323", "Lucida Console", "Courier New", ui-monospace, monospace;
+  color-scheme: dark;
+}
+html, body { height: 100%; }
+*, *::before, *::after { box-sizing: border-box; }
+body {
+  background: var(--fondo);
+  color: var(--fosforo);
+  font-family: var(--f-mono);
+  font-size: 22px;
+  line-height: 1.15;
+  font-variant-ligatures: none;
+  font-feature-settings: "liga" 0, "calt" 0;
+  padding-left: max(12px, env(safe-area-inset-left, 0px));
+  padding-right: max(12px, env(safe-area-inset-right, 0px));
+  padding-block: 12px;
+  display: flex;
+}
+.crt {
+  position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px;
+  background: radial-gradient(ellipse at center, var(--vidrio-centro) 0%, var(--vidrio) 60%, #010402 100%);
+  border-radius: 22px; padding: 14px 18px;
+  box-shadow: inset 0 0 60px rgba(0, 0, 0, .9), inset 0 0 8px rgba(61, 255, 122, .15), 0 0 0 10px #101511, 0 0 0 12px #1c241e;
+  text-shadow: 0 0 2px color-mix(in srgb, var(--fosforo) 30%, transparent);
+  overflow: hidden;
+}
+.crt::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: inherit; z-index: 5;
+  background:
+    repeating-linear-gradient(to bottom, rgba(0, 0, 0, .1) 0 1px, transparent 1px 3px),
+    radial-gradient(ellipse at center, transparent 70%, rgba(0, 0, 0, .3) 100%);
+}
+@keyframes zumbido { 0%, 100% { opacity: 1; } 47% { opacity: .985; } 50% { opacity: .96; } 53% { opacity: .99; } }
+
+.barra {
+  display: flex; flex-wrap: wrap; gap: 4px 18px; align-items: center; justify-content: space-between;
+  background: var(--fosforo); color: var(--fondo); text-shadow: none; padding: 1px 10px;
+  box-shadow: 0 0 10px color-mix(in srgb, var(--fosforo) 45%, transparent);
+}
+.barra .teclas { display: flex; gap: 14px; flex-wrap: wrap; }
+.tecla {
+  font: inherit; color: inherit; background: none; border: none; padding: 0; cursor: pointer;
+}
+.tecla b { font-weight: 400; background: var(--fondo); color: var(--fosforo); padding: 0 4px; margin-right: 4px; }
+.tecla:hover, .tecla:focus-visible { text-decoration: underline; outline: none; }
+.tecla[disabled] { opacity: .45; cursor: default; text-decoration: none; }
+
+main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 14px; }
+.ventana {
+  position: relative; min-width: 0; min-height: 0; border: 4px double var(--fosforo-tenue);
+  display: flex; flex-direction: column; padding-top: 6px;
+}
+.ventana > .titulo {
+  position: absolute; top: -15px; left: 16px; background: var(--vidrio); padding: 0 6px; color: var(--fosforo);
+}
+.salida { flex: 1; min-height: 0; overflow-y: auto; padding: 8px 12px 2px; scrollbar-color: var(--fosforo-tenue) transparent; }
+.salida > div { white-space: pre-wrap; word-break: break-word; }
+.tenue { color: var(--fosforo-tenue); }
+.ok { color: var(--fosforo); }
+.error { color: var(--rojo); text-shadow: none; }
+.descubre { color: var(--ambar); text-shadow: none; margin-top: 6px; }
+.ayuda-fila { display: flex; flex-wrap: wrap; gap: 0 14px; }
+.ayuda-fila > span:first-child { min-width: 17ch; }
+.ej {
+  font: inherit; color: var(--fosforo); background: none; border: none; padding: 0; cursor: pointer; text-align: left;
+  text-shadow: inherit; text-decoration: underline dotted var(--fosforo-tenue); text-underline-offset: 3px;
+}
+.ej:hover, .ej:focus-visible { background: var(--fosforo); color: var(--fondo); text-shadow: none; outline: none; }
+
+.linea-entrada { position: relative; padding: 6px 12px 10px; display: flex; flex-wrap: wrap; cursor: text; }
+.linea-entrada .prompt { white-space: pre; }
+.espejo { white-space: pre-wrap; word-break: break-all; min-width: 0; }
+.cursor { background: var(--fosforo); color: var(--fondo); text-shadow: none; animation: parpadeo 1.06s steps(1) infinite; }
+.linea-entrada:not(.foco) .cursor { background: transparent; color: inherit; outline: 1px solid var(--fosforo-tenue); animation: none; }
+.linea-entrada.ocupada .cursor { visibility: hidden; }
+@keyframes parpadeo { 50% { background: transparent; color: var(--fosforo); text-shadow: inherit; } }
+#entrada {
+  position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 16px; border: 0; padding: 0; caret-color: transparent;
+}
+.trabajando { color: var(--fosforo-tenue); }
+
+.pantalla { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 8px; }
+.lienzos { position: relative; aspect-ratio: 1; height: 100%; max-width: 100%; max-height: 100%; }
+.lienzos canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.lienzos canvas[hidden] { display: none; }
+
+
+.estado { font-variant-numeric: tabular-nums; justify-content: flex-start; gap: 4px 16px; }
+.estado .rango { background: var(--fondo); color: var(--fosforo); padding: 0 5px; }
+.caja-rango { color: var(--ambar); white-space: pre; line-height: 1.05; }
+.estado .caja { background: var(--fondo); color: var(--ambar); padding: 0 5px; }
+
+@media (max-width: 800px) {
+  html, body { height: auto; }
+  body { font-size: 20px; }
+  .crt { min-height: calc(100vh - 24px); }
+  main { flex: none; grid-template-columns: minmax(0, 1fr); gap: 22px; }
+  .pantalla-ventana { order: -1; }
+  .lienzos { height: auto; width: 100%; }
+  .terminal { height: 60vh; min-height: 340px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .crt { animation: none; }
+  .cursor { animation: none; }
+}
+</style>
+
+</head>
+<body>
+<div class="crt">
+  <div class="barra">
+    <span>TORTUGA.EXE</span>
+    <span class="teclas">
+      <button type="button" class="tecla" id="b-ayuda"><b>F1</b>Ayuda</button>
+      <button type="button" class="tecla" id="b-limpiar"><b>F2</b>Limpiar</button>
+      <button type="button" class="tecla" id="b-parar" disabled><b>ESC</b>Parar</button>
+    </span>
+  </div>
+
+  <main>
+    <section class="ventana terminal" aria-label="Terminal">
+      <span class="titulo">═ TERMINAL ═</span>
+      <div class="salida" id="salida" role="log" aria-live="polite"></div>
+      <div class="linea-entrada" id="linea">
+        <span class="prompt" id="prompt">C:\TORTUGA&gt;</span><span class="espejo"><span id="antes"></span><span class="cursor" id="cursor"> </span><span id="despues"></span></span>
+        <input id="entrada" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Escribí un comando">
+      </div>
+    </section>
+    <section class="ventana pantalla-ventana" aria-label="Pantalla de la tortuga">
+      <span class="titulo" id="titulo-pantalla">═ PANTALLA ═</span>
+      <div class="pantalla">
+        <div class="lienzos">
+          <canvas id="juego" hidden></canvas>
+          <canvas id="guia"></canvas>
+          <canvas id="lienzo"></canvas>
+          <canvas id="capa-tortuga"></canvas>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div class="barra estado" id="estado"></div>
+</div>
+
+<script>
+(() => {
+  // ---------- Mundo ----------
+  const W = 600, H = 600;
+  const lienzo = document.getElementById('lienzo');
+  const capa = document.getElementById('capa-tortuga');
+  const pctx = lienzo.getContext('2d');
+  const tctx = capa.getContext('2d');
+  const guia = document.getElementById('guia');
+  const gctx = guia.getContext('2d');
+  const dpr = Math.min(window.devicePixelRatio || 1, 3);
+  for (const c of [lienzo, capa, guia]) { c.width = W * dpr; c.height = H * dpr; }
+  pctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  tctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  gctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  pctx.lineCap = 'round'; pctx.lineJoin = 'round';
+
+  // Paleta estilo CGA
+  const COLORES = {
+    fosforo: '#3dff7a', verde: '#55ff55', rojo: '#ff5555', azul: '#5577ff', celeste: '#55ffff',
+    violeta: '#ff55ff', amarillo: '#ffff55', naranja: '#ffaa00', marron: '#aa5500', rosa: '#ff88cc',
+    gris: '#aaaaaa', blanco: '#ffffff', negro: null, arcoiris: null
+  };
+  const PX = [0, 1, 2, 3, 5, 8, 12, 18, 26, 40, 60];
+  const T = { x: 0, y: 0, h: 0, lapiz: true, color: 'fosforo', grosor: 2, hue: 0, vel: 6, forma: 'flecha' };
+  const nuevoExtra = () => ({ puntos: 0, forma: 'flecha', monitor: 'verde', sonido: true, estrellas: {} });
+  let extra = nuevoExtra();
+  let activo = null; // desafío de figura en curso
+
+  // ---------- Premios: rangos, formas, monitores, sonido ----------
+  const RANGOS = [[0, 'Aprendiz'], [40, 'Programador/a'], [100, 'Hacker'], [180, 'Maestro/a Tortuga']];
+  const rango = (p = extra.puntos) => RANGOS.filter(([min]) => p >= min).pop()[1];
+  const PREMIOS = { 1: ['forma', 'nave'], 2: ['monitor', 'ambar'], 3: ['forma', 'tortuga'], 4: ['monitor', 'blanco'], 5: ['forma', 'estrella'] };
+  const disponibles = tipo => [tipo === 'forma' ? 'flecha' : 'verde'].concat(
+    Object.entries(PREMIOS).filter(([n, [t]]) => t === tipo && Number(n) <= nivel).map(([, [, v]]) => v));
+  const nivelDe = (tipo, v) => { const e = Object.entries(PREMIOS).find(([, [t, x]]) => t === tipo && x === v); return e ? Number(e[0]) : null; };
+  const TEMAS = {
+    verde:  { '--fosforo': '#3dff7a', '--fosforo-tenue': '#5cc785', '--vidrio': '#04100a', '--vidrio-centro': '#062012', '--ambar': '#ffb52e' },
+    ambar:  { '--fosforo': '#ffb000', '--fosforo-tenue': '#d39c4a', '--vidrio': '#0f0902', '--vidrio-centro': '#1d1405', '--ambar': '#fff0c2' },
+    blanco: { '--fosforo': '#e6eeff', '--fosforo-tenue': '#9eabc4', '--vidrio': '#06080d', '--vidrio-centro': '#141a28', '--ambar': '#ffd166' }
+  };
+  function aplicarMonitor(m) {
+    const t = TEMAS[m] || TEMAS.verde;
+    for (const [k, v] of Object.entries(t)) document.documentElement.style.setProperty(k, v);
+    COLORES.fosforo = t['--fosforo'];
+  }
+  let audio = null;
+  function tono(seq) {
+    if (!extra.sonido) return;
+    try {
+      audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+      let t = audio.currentTime + 0.02;
+      for (const [f, d] of seq) {
+        const o = audio.createOscillator(), g = audio.createGain();
+        o.type = 'square'; o.frequency.value = f;
+        g.gain.setValueAtTime(0.05, t); g.gain.setValueAtTime(0, t + d * 0.9);
+        o.connect(g); g.connect(audio.destination); o.start(t); o.stop(t + d); t += d;
+      }
+    } catch (e) {}
+  }
+  const FESTEJO = [[523, .08], [659, .08], [784, .08], [1047, .18]];
+  const FANFARRIA = [[392, .1], [523, .1], [659, .1], [784, .14], [659, .08], [784, .3]];
+  function sumarPuntos(n, motivo) {
+    const antes = rango();
+    extra.puntos += n;
+    decir(`+${n} puntos (${motivo}). Total: ${extra.puntos}`, 'descubre');
+    const ahora = rango();
+    if (ahora !== antes) {
+      const txt = `  NUEVO RANGO: ${ahora.toUpperCase()}  `;
+      const linea = '*'.repeat(txt.length + 2);
+      decir(`${linea}\n*${txt}*\n${linea}`, 'caja-rango');
+      tono(FANFARRIA);
+    }
+    guardar(); pintarEstado();
+  }
+  const vars = new Map();
+  const procs = new Map();
+
+  function colorActual() {
+    if (T.color === 'arcoiris') return `hsl(${T.hue % 360}, 100%, 62%)`;
+    if (T.color === 'negro') return '#000';
+    return COLORES[T.color];
+  }
+  function trazo(x1, y1, x2, y2) {
+    pctx.save();
+    if (T.color === 'negro') { pctx.globalCompositeOperation = 'destination-out'; pctx.lineWidth = T.grosor + 4; }
+    else { pctx.lineWidth = T.grosor; pctx.shadowColor = colorActual(); pctx.shadowBlur = 3; }
+    pctx.strokeStyle = colorActual();
+    pctx.beginPath();
+    pctx.moveTo(W / 2 + x1, H / 2 - y1);
+    pctx.lineTo(W / 2 + x2, H / 2 - y2);
+    pctx.stroke();
+    pctx.restore();
+    if (T.color === 'arcoiris') T.hue += 3;
+    if (activo && T.color !== 'negro') activo.trazos.push([x1, y1, x2, y2]);
+  }
+  const FORMAS = {
+    flecha: c => { c.moveTo(0, -16); c.lineTo(-10, 10); c.lineTo(10, 10); c.closePath(); },
+    nave: c => { c.moveTo(0, -18); c.lineTo(-11, 12); c.lineTo(0, 5); c.lineTo(11, 12); c.closePath(); c.moveTo(-4, 9); c.lineTo(0, 17); c.lineTo(4, 9); },
+    tortuga: c => {
+      c.ellipse(0, 0, 9, 11, 0, 0, Math.PI * 2);
+      c.moveTo(5, -16); c.arc(0, -16, 5, 0, Math.PI * 2);
+      for (const [lx, ly] of [[-12, -7], [12, -7], [-12, 8], [12, 8]]) { c.moveTo(lx + 4, ly); c.ellipse(lx, ly, 4, 3, 0, 0, Math.PI * 2); }
+    },
+    estrella: c => {
+      for (let i = 0; i < 10; i++) {
+        const r = i % 2 ? 7 : 17, a = i * Math.PI / 5, px = Math.sin(a) * r, py = -Math.cos(a) * r;
+        if (i) c.lineTo(px, py); else c.moveTo(px, py);
+      }
+      c.closePath();
+    }
+  };
+  function dibujarTortuga() {
+    tctx.clearRect(0, 0, W, H);
+    tctx.save();
+    tctx.translate(W / 2 + T.x, H / 2 - T.y);
+    tctx.rotate(T.h * Math.PI / 180);
+    const c = T.color === 'negro' || T.color === 'arcoiris' ? COLORES.fosforo : colorActual();
+    tctx.strokeStyle = c; tctx.shadowColor = c; tctx.shadowBlur = 3; tctx.lineWidth = 2;
+    if (!T.lapiz) tctx.setLineDash([3, 3]);
+    tctx.beginPath(); (FORMAS[T.forma] || FORMAS.flecha)(tctx);
+    tctx.fillStyle = c; tctx.globalAlpha = .15; tctx.fill(); tctx.globalAlpha = 1; tctx.stroke();
+    tctx.restore();
+    pintarEstado();
+  }
+
+  // ---------- Barra de estado ----------
+  const estadoEl = document.getElementById('estado');
+  function fmt(v) {
+    if (typeof v === 'boolean') return v ? 'verdadero' : 'falso';
+    if (typeof v === 'number') return String(Math.round(v * 100) / 100);
+    return String(v);
+  }
+  function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+  function pintarEstado() {
+    let h = typeof V !== 'undefined' && V ? `<span>JUGANDO: VIBORITA</span><span>REGLAS:${V.reglas.length}</span><span>NIVEL:${nivel}/5</span><span class="rango">${rango().toUpperCase()} · ${extra.puntos} PTS</span>` : `<span>X:${Math.round(T.x)}</span><span>Y:${Math.round(T.y)}</span><span>RUMBO:${Math.round(T.h)}</span>` +
+      `<span>LAPIZ:${T.lapiz ? 'ABAJO' : 'ARRIBA'}</span><span>COLOR:${T.color.toUpperCase()}</span><span>VEL:${T.vel}</span>` +
+      `<span>NIVEL:${nivel}/5</span><span class="rango">${rango().toUpperCase()} · ${extra.puntos} PTS</span>`;
+    for (const [k, v] of vars) h += `<span class="caja">[${esc(k)}=${esc(fmt(v))}]</span>`;
+    estadoEl.innerHTML = h;
+  }
+
+  // ---------- Terminal ----------
+  const salida = document.getElementById('salida');
+  const entrada = document.getElementById('entrada');
+  const linea = document.getElementById('linea');
+  const promptEl = document.getElementById('prompt');
+  const antes = document.getElementById('antes'), cursorEl = document.getElementById('cursor'), despues = document.getElementById('despues');
+  const bParar = document.getElementById('b-parar');
+  const PROMPT = 'C:\\TORTUGA>';
+  function espejo() {
+    const v = entrada.value;
+    const p = entrada.selectionStart == null ? v.length : entrada.selectionStart;
+    antes.textContent = v.slice(0, p);
+    cursorEl.textContent = v[p] || ' ';
+    despues.textContent = v.slice(p + 1);
+  }
+  ['input', 'keyup', 'click', 'select'].forEach(ev => entrada.addEventListener(ev, espejo));
+  entrada.addEventListener('keydown', () => setTimeout(espejo, 0));
+  entrada.addEventListener('focus', () => { linea.classList.add('foco'); espejo(); });
+  entrada.addEventListener('blur', () => linea.classList.remove('foco'));
+  function poner(v) { entrada.value = v; entrada.focus(); entrada.setSelectionRange(v.length, v.length); espejo(); }
+
+  function decir(texto, clase = 'tenue') {
+    const d = document.createElement('div'); d.className = clase; d.textContent = texto;
+    salida.appendChild(d); salida.scrollTop = salida.scrollHeight; return d;
+  }
+  function decirHTML(html, clase = 'tenue') {
+    const d = document.createElement('div'); d.className = clase; d.innerHTML = html;
+    salida.appendChild(d); salida.scrollTop = salida.scrollHeight; return d;
+  }
+  function chip(cmd) { return `<button type="button" class="ej" data-cmd="${esc(cmd)}">${esc(cmd)}</button>`; }
+  salida.addEventListener('click', e => {
+    const b = e.target.closest('.ej');
+    if (b) { poner(b.dataset.cmd); return; }
+    if (!window.getSelection().toString()) entrada.focus();
+  });
+
+  // ---------- Comandos ----------
+  const CMDS = {
+    ayuda:      { g: 0, arg: 'palabra', ej: 'ayuda', d: 'Muestra los comandos que ya descubriste.' },
+    avanzar:    { g: 0, arg: 'num', ej: 'avanzar 100', d: 'La tortuga camina hacia adelante.' },
+    retroceder: { g: 0, arg: 'num', ej: 'retroceder 50', d: 'Camina hacia atrás.' },
+    derecha:    { g: 0, arg: 'num', ej: 'derecha 90', d: 'Gira a la derecha. 90 es un cuarto de vuelta.' },
+    izquierda:  { g: 0, arg: 'num', ej: 'izquierda 90', d: 'Gira a la izquierda.' },
+    color:      { g: 0, arg: 'color', ej: 'color amarillo', d: 'Cambia el color del lápiz. negro borra.' },
+    limpiar:    { g: 0, arg: 'ninguno', ej: 'limpiar', d: 'Borra todo y la tortuga vuelve al centro.' },
+    pista:      { g: 0, arg: 'ninguno', ej: 'pista', d: 'Te dice cuál es tu desafío para descubrir más comandos.' },
+    repetir:    { g: 1, arg: 'esp', ej: 'repetir 4 [ avanzar 80 derecha 90 ]', d: 'Repite lo que está entre corchetes.' },
+    levantar:   { g: 1, arg: 'ninguno', ej: 'levantar', d: 'Levanta el lápiz: camina sin dibujar.' },
+    bajar:      { g: 1, arg: 'ninguno', ej: 'bajar', d: 'Baja el lápiz para volver a dibujar.' },
+    grosor:     { g: 1, arg: 'num', ej: 'grosor 6', d: 'Cambia lo gruesa que es la línea.' },
+    centro:     { g: 1, arg: 'ninguno', ej: 'centro', d: 'Vuelve al centro sin borrar.' },
+    variable:   { g: 2, arg: 'esp', ej: 'lado = 50', d: 'Una caja con nombre que guarda un número. Después usás el nombre: avanzar lado' },
+    escribir:   { g: 2, arg: 'valor', ej: 'escribir lado', d: 'Muestra un valor en la terminal.' },
+    variables:  { g: 2, arg: 'ninguno', ej: 'variables', d: 'Muestra todas tus cajas y cuánto valen.' },
+    velocidad:  { g: 2, arg: 'num', ej: 'velocidad 10', d: 'Qué tan rápido camina (1 a 10; 0 es instantáneo).' },
+    si:         { g: 3, arg: 'esp', ej: 'si lado > 100 [ color rojo ] sino [ color azul ]', d: 'Hace algo solo si se cumple la condición.' },
+    tocando_borde: { g: 3, arg: 'esp', ej: 'si tocando_borde [ derecha 180 ]', d: 'Vale verdadero cuando la tortuga toca el borde.' },
+    azar:       { g: 3, arg: 'esp', ej: 'derecha azar 360', d: 'Un número al azar entre 0 y el que digas.' },
+    por_siempre:{ g: 4, arg: 'esp', ej: 'por_siempre [ avanzar 3 si tocando_borde [ derecha 160 ] ]', d: 'Repite para siempre. ESC para parar.' },
+    aprender:   { g: 4, arg: 'esp', ej: 'aprender cuadrado [ repetir 4 [ avanzar lado derecha 90 ] ]', d: 'Le enseñás una palabra nueva a la tortuga.' },
+    esperar:    { g: 4, arg: 'num', ej: 'esperar 1', d: 'Espera esa cantidad de segundos.' },
+    sonido:     { g: 0, arg: 'palabra', ej: 'sonido no', d: 'Apaga (no) o prende (si) los pitidos.' },
+    desafio:    { g: 1, arg: 'opc', ej: 'desafio', d: 'Copiá figuras con la menor cantidad de comandos y ganá estrellas.' },
+    forma:      { g: 1, arg: 'palabra', ej: 'forma nave', d: 'Cambia el dibujo de la tortuga. Ganás formas nuevas al subir de nivel.' },
+    monitor:    { g: 2, arg: 'palabra', ej: 'monitor ambar', d: 'Cambia el color del monitor. Ganás monitores nuevos al subir de nivel.' },
+    juego:      { g: 5, arg: 'palabra', ej: 'juego viborita', d: 'Abre un juego para cambiarlo desde la terminal.' },
+    reglas:     { g: 5, arg: 'palabra', ej: 'reglas', d: 'En un juego: muestra las reglas. reglas originales las vuelve al principio.' },
+    regla:      { g: 5, arg: 'esp', ej: 'regla si puntaje > 5 [ color rojo ]', d: 'En un juego: agrega una regla nueva.' },
+    borrar_regla: { g: 5, arg: 'num', ej: 'borrar regla 2', d: 'En un juego: borra la regla con ese número.' },
+    crecer:     { g: 5, arg: 'ninguno', ej: 'regla si come_manzana [ crecer ]', d: 'La viborita crece un casillero (largo = largo + 1).' },
+    perder_vida:{ g: 5, arg: 'ninguno', ej: 'regla si choca_pared [ perder_vida ]', d: 'Resta una vida y la viborita vuelve al centro.' },
+    nueva_manzana: { g: 5, arg: 'ninguno', ej: 'nueva_manzana', d: 'Pone una manzana en un lugar al azar.' },
+    fin_del_juego: { g: 5, arg: 'ninguno', ej: 'regla si puntaje == 20 [ fin_del_juego ]', d: 'Termina el juego.' },
+    bip:        { g: 5, arg: 'ninguno', ej: 'bip', d: 'Hace un pitido.' },
+    pausa:      { g: 5, arg: 'ninguno', ej: 'pausa', d: 'Pausa o sigue el juego (también con ESC).' },
+    salir:      { g: 5, arg: 'ninguno', ej: 'salir', d: 'Cierra el juego y vuelve a la tortuga.' },
+  };
+  const ALIAS = {
+    av: 'avanzar', adelante: 'avanzar', re: 'retroceder', atras: 'retroceder',
+    de: 'derecha', girar: 'derecha', gd: 'derecha', iz: 'izquierda', gi: 'izquierda',
+    borrar: 'limpiar', bp: 'limpiar', cls: 'limpiar', subir: 'levantar', sl: 'levantar', bl: 'bajar',
+    siempre: 'por_siempre', porsiempre: 'por_siempre', mostrar: 'escribir', imprimir: 'escribir',
+    casa: 'centro', reto: 'desafio', desafios: 'desafio', ensenar: 'aprender', '?': 'ayuda', help: 'ayuda'
+  };
+  const SOLO_DOCENTE = new Set(['desbloquear', 'reiniciar']);
+  const PALABRAS = new Set(['sino', 'no', 'verdadero', 'falso', 'x', 'y', 'rumbo', 'tocando_borde', 'azar', 'come_manzana', 'choca_pared', 'choca_cola']);
+  const SENSORES = {
+    tocando_borde: () => Math.abs(T.x) >= W / 2 - 6 || Math.abs(T.y) >= H / 2 - 6,
+    come_manzana: () => !!(V && V.sens.come_manzana),
+    choca_pared: () => !!(V && V.sens.choca_pared),
+    choca_cola: () => !!(V && V.sens.choca_cola),
+    x: () => T.x, y: () => T.y, rumbo: () => T.h, verdadero: () => true, falso: () => false
+  };
+  const MAX_NIVEL = 5;
+
+  // ---------- Progreso y desafíos ----------
+  let nivel = 0;
+  const descubiertos = new Set();
+  const nuevoStats = () => ({ movs: 0, colores: [], conteos: [], reps: 0, sets: 0, setsBucle: 0, sis: 0, sinos: 0, defs: 0, llamadas: 0, borde: 0 });
+  let stats = nuevoStats();
+  const agregar = (lista, v) => { if (!lista.includes(v)) lista.push(v); };
+  // Cada desafío: qué hay que hacer para pasar de nivel, con su progreso.
+  const DESAFIOS = [
+    { pasos: () => [
+      ['Hacé 25 movimientos o giros', stats.movs, 25],
+      ['Dibujá con 3 colores distintos', stats.colores.length, 3]] },
+    { pasos: () => [
+      ['Usá repetir para dibujar figuras con 3 cantidades de vueltas distintas (por ejemplo 3, 4 y 6)', stats.conteos.length, 3],
+      ['Usá repetir 8 veces', stats.reps, 8]] },
+    { pasos: () => [
+      ['Creá o cambiá cajas 6 veces', stats.sets, 6],
+      ['Cambiá una caja adentro de un repetir (por ejemplo lado = lado + 5)', stats.setsBucle, 1]] },
+    { pasos: () => [
+      ['Usá si 6 veces', stats.sis, 6],
+      ['Usá un si con sino', stats.sinos, 1],
+      ['Hacé que la tortuga se dé cuenta de que toca el borde', stats.borde, 1]] },
+    { pasos: () => [
+      ['Enseñale 2 palabras nuevas a la tortuga con aprender', stats.defs, 2],
+      ['Usá tus palabras nuevas 5 veces', stats.llamadas, 5]] },
+  ];
+  const cumplido = n => DESAFIOS[n].pasos().every(([, v, meta]) => v >= meta);
+
+  function grupo(n) { return Object.keys(CMDS).filter(k => CMDS[k].g === n); }
+  function guardar() {
+    try { localStorage.setItem('tortuga-v3', JSON.stringify({ nivel, d: [...descubiertos], stats, extra })); } catch (e) {}
+  }
+  function cargar() {
+    try {
+      const s = JSON.parse(localStorage.getItem('tortuga-v3') || 'null');
+      if (s) { nivel = s.nivel || 0; (s.d || []).forEach(x => descubiertos.add(x)); Object.assign(stats, s.stats || {}); Object.assign(extra, s.extra || {}); }
+    } catch (e) {}
+    for (let i = 0; i <= nivel; i++) grupo(i).forEach(k => descubiertos.add(k));
+    aplicarMonitor(extra.monitor); T.forma = extra.forma;
+  }
+  function anunciar(nombres, titulo) {
+    if (!nombres.length) return;
+    decir(titulo, 'descubre');
+    for (const n of nombres) decirHTML(`<div class="ayuda-fila"><span>${chip(CMDS[n].ej)}</span><span class="tenue">${esc(CMDS[n].d)}</span></div>`);
+  }
+  function subirNivel(hasta) {
+    const nuevos = [], premios = [];
+    const desde = nivel;
+    while (nivel < hasta) {
+      nivel++;
+      for (const k of grupo(nivel)) if (!descubiertos.has(k)) { descubiertos.add(k); nuevos.push(k); }
+      if (PREMIOS[nivel]) premios.push(PREMIOS[nivel].join(' '));
+    }
+    if (nivel > desde) {
+      decir('═══════════════════════════════', 'descubre');
+      anunciar(nuevos, `*** NIVEL ${nivel} *** ¡Descubriste comandos nuevos!`);
+      for (const pr of premios) decirHTML(`PREMIO: ahora podés usar ${chip(pr)}`, 'descubre');
+      tono(FESTEJO);
+      sumarPuntos(20 * (nivel - desde), nivel - desde > 1 ? 'subiste de nivel' : `nivel ${nivel}`);
+      if (nivel < MAX_NIVEL) decirHTML(`Escribí ${chip('pista')} para ver tu próximo desafío.`, 'descubre');
+    }
+    guardar(); pintarEstado();
+  }
+  let enRegla = false;
+  function usar(nombre) {
+    if (enRegla) return;
+    if (CMDS[nombre] && !descubiertos.has(nombre)) {
+      descubiertos.add(nombre);
+      anunciar([nombre], `*** ¡Encontraste un comando secreto: ${nombre}! ***`);
+      tono([[880, .06], [1175, .1]]);
+      sumarPuntos(5, 'comando secreto');
+    }
+  }
+  // ---------- Desafíos de figuras ----------
+  const FIGURAS = [
+    { n: 'Cuadrado', req: 1, src: 'repetir 4 [ avanzar 100 derecha 90 ]', mejor: 3 },
+    { n: 'Triángulo', req: 1, src: 'repetir 3 [ avanzar 120 derecha 120 ]', mejor: 3 },
+    { n: 'Escalera', req: 1, src: 'repetir 4 [ avanzar 30 derecha 90 avanzar 30 izquierda 90 ]', mejor: 5 },
+    { n: 'Hexágono', req: 1, src: 'repetir 6 [ avanzar 70 derecha 60 ]', mejor: 3 },
+    { n: 'Estrella', req: 1, src: 'repetir 5 [ avanzar 150 derecha 144 ]', mejor: 3 },
+    { n: 'Molinete', req: 1, src: 'repetir 6 [ repetir 4 [ avanzar 60 derecha 90 ] derecha 60 ]', mejor: 5 },
+    { n: 'Espiral cuadrada', req: 2, src: 'lado = 10 repetir 16 [ avanzar lado derecha 90 lado = lado + 10 ]', mejor: 6 },
+  ];
+  const SIN_COSTO = new Set(['velocidad', 'color', 'grosor', 'pista', 'ayuda', 'variables', 'escribir', 'desafio', 'forma', 'monitor', 'sonido', 'limpiar', 'reglas', 'pausa', 'salir', 'bip']);
+  function contarInstr(b) {
+    let n = 0;
+    for (const s of b) {
+      if (s.t === 'cmd') n += SIN_COSTO.has(s.n) ? 0 : 1;
+      else n += 1 + (Array.isArray(s.b) ? contarInstr(s.b) : 0) + (Array.isArray(s.e) ? contarInstr(s.e) : 0);
+    }
+    return n;
+  }
+  function simular(src) {
+    const prog = new Parser(tokenizar(src), new Set()).programa();
+    const segs = [], st = { x: 0, y: 0, h: 0 }, env = new Map();
+    const evs = e => {
+      switch (e.t) {
+        case 'num': return e.v;
+        case 'var': return env.get(e.n);
+        case 'neg': return -evs(e.a);
+        case 'bin': { const a = evs(e.a), b = evs(e.b); return e.o === '+' ? a + b : e.o === '-' ? a - b : e.o === '*' ? a * b : a / b; }
+      }
+    };
+    const run = b => {
+      for (const s of b) {
+        if (s.t === 'set') env.set(s.n, evs(s.e));
+        else if (s.t === 'rep') { const n = evs(s.c); for (let i = 0; i < n; i++) run(s.b); }
+        else if (s.t === 'cmd') {
+          const v = evs(s.a[0]);
+          if (s.n === 'avanzar' || s.n === 'retroceder') {
+            const d = s.n === 'avanzar' ? v : -v, r = st.h * Math.PI / 180;
+            const nx = st.x + Math.sin(r) * d, ny = st.y + Math.cos(r) * d;
+            segs.push([st.x, st.y, nx, ny]); st.x = nx; st.y = ny;
+          } else if (s.n === 'derecha') st.h += v;
+          else if (s.n === 'izquierda') st.h -= v;
+        }
+      }
+    };
+    run(prog);
+    return segs;
+  }
+  function muestras(segs, paso = 4) {
+    const pts = [];
+    for (const [x1, y1, x2, y2] of segs) {
+      const n = Math.max(1, Math.ceil(Math.hypot(x2 - x1, y2 - y1) / paso));
+      for (let i = 0; i <= n; i++) pts.push([x1 + (x2 - x1) * i / n, y1 + (y2 - y1) * i / n]);
+    }
+    return pts;
+  }
+  function distSeg(px, py, [x1, y1, x2, y2]) {
+    const dx = x2 - x1, dy = y2 - y1, l = dx * dx + dy * dy;
+    const t = l ? Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / l)) : 0;
+    return Math.hypot(px - x1 - t * dx, py - y1 - t * dy);
+  }
+  function fraccionCerca(pts, segs, tol) {
+    if (!pts.length || !segs.length) return 0;
+    let ok = 0;
+    for (const [px, py] of pts) if (segs.some(s => distSeg(px, py, s) <= tol)) ok++;
+    return ok / pts.length;
+  }
+  function dibujarGuia() {
+    gctx.clearRect(0, 0, W, H);
+    if (!activo) return;
+    gctx.save();
+    gctx.strokeStyle = getComputedStyle(document.documentElement).getPropertyValue('--fosforo-tenue').trim() || '#5cc785';
+    gctx.globalAlpha = .45; gctx.lineWidth = 6; gctx.lineCap = 'round'; gctx.setLineDash([2, 9]);
+    gctx.beginPath();
+    for (const [x1, y1, x2, y2] of activo.meta) { gctx.moveTo(W / 2 + x1, H / 2 - y1); gctx.lineTo(W / 2 + x2, H / 2 - y2); }
+    gctx.stroke();
+    gctx.restore();
+  }
+  const estrellasTxt = n => '★'.repeat(n) + '☆'.repeat(3 - n);
+  function listarDesafios() {
+    decir('DESAFÍOS: copiá la figura punteada con la menor cantidad de comandos.', 'descubre');
+    FIGURAS.forEach((f, i) => {
+      const e = extra.estrellas[i + 1] || 0;
+      if (nivel < f.req) decir(`  ${i + 1}. ${f.n}  (se abre en el nivel ${f.req})`, 'tenue');
+      else decirHTML(`<div class="ayuda-fila"><span>${chip('desafio ' + (i + 1))}</span><span class="tenue">${esc(f.n)}  ${estrellasTxt(e)}</span></div>`);
+    });
+  }
+  function empezarDesafio(n) {
+    const f = FIGURAS[n - 1];
+    if (!f) { decir(`No hay un desafío ${n}. Hay del 1 al ${FIGURAS.length}.`, 'error'); return; }
+    if (nivel < f.req) { decir(`El desafío ${n} se abre en el nivel ${f.req}.`, 'tenue'); return; }
+    activo = { id: n, f, meta: simular(f.src), trazos: [], cmds: 0, limpio: false, recien: true, ultimo: 0 };
+    pctx.clearRect(0, 0, W, H);
+    Object.assign(T, { x: 0, y: 0, h: 0, lapiz: true });
+    dibujarGuia(); dibujarTortuga();
+    decir(`DESAFÍO ${n}: ${f.n.toUpperCase()}`, 'descubre');
+    decir('Copiá la figura punteada. La tortuga empieza en el centro mirando hacia arriba.', 'tenue');
+    decirHTML(`Con ${f.mejor} comandos o menos ganás ★★★. Si te equivocás, ${chip('limpiar')} y probá de nuevo. Para salir: ${chip('desafio salir')}`, 'tenue');
+  }
+  function salirDesafio(msg) {
+    activo = null; dibujarGuia();
+    if (msg) decir(msg, 'tenue');
+  }
+  function revisarDesafio() {
+    if (!activo) return;
+    const cubre = fraccionCerca(muestras(activo.meta), activo.trazos, 6);
+    const preciso = fraccionCerca(muestras(activo.trazos, 6), activo.meta, 7);
+    if (cubre >= 0.97 && preciso >= 0.85) {
+      const { id, f, cmds } = activo;
+      const est = cmds <= f.mejor ? 3 : cmds <= f.mejor * 2 ? 2 : 1;
+      const antes = extra.estrellas[id] || 0;
+      decir('═══════════════════════════════', 'descubre');
+      decir(`¡DESAFÍO CUMPLIDO! ${f.n}  ${estrellasTxt(est)}`, 'descubre');
+      decir(`Usaste ${cmds} comando${cmds === 1 ? '' : 's'}.` + (est < 3 ? ` Con ${f.mejor} o menos ganás ★★★. ¿Se puede repetir algo?` : ' ¡Imposible hacerlo más corto!'), 'tenue');
+      tono(est === 3 ? FANFARRIA : FESTEJO);
+      if (est > antes) { extra.estrellas[id] = est; sumarPuntos((est - antes) * 10, `${est - antes} estrella${est - antes > 1 ? 's' : ''} nueva${est - antes > 1 ? 's' : ''}`); }
+      salirDesafio();
+      decirHTML(`Ver todos los desafíos: ${chip('desafio')}`, 'tenue');
+    } else if (cubre > 0 && Math.round(cubre * 10) !== activo.ultimo) {
+      activo.ultimo = Math.round(cubre * 10);
+      if (cubre >= 0.97) decir('Ya cubriste la figura, pero dibujaste de más. Probá con limpiar y hacelo justo.', 'tenue');
+      else decir(`Llevás el ${Math.round(cubre * 100)}% de la figura.`, 'tenue');
+    }
+  }
+  function revisarLogros() {
+    while (nivel < MAX_NIVEL && cumplido(nivel)) subirNivel(nivel + 1);
+  }
+  function mostrarPista() {
+    if (nivel >= MAX_NIVEL) { decir('¡Descubriste todos los comandos! Inventá un dibujo que nadie haya hecho.', 'ok'); return; }
+    decir(`DESAFÍO DEL NIVEL ${nivel}:`, 'descubre');
+    for (const [txt, v, meta] of DESAFIOS[nivel].pasos()) {
+      const listo = v >= meta;
+      decir(`${listo ? '[X]' : '[ ]'} ${txt} (${Math.min(v, meta)}/${meta})`, listo ? 'ok' : 'tenue');
+    }
+  }
+
+  // ---------- Lexer ----------
+  class ErrorChico extends Error { constructor(msg, ej) { super(msg); this.ej = ej; } }
+  class Parada extends Error {}
+  const norm = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  function tokenizar(src) {
+    const toks = []; let i = 0;
+    while (i < src.length) {
+      const c = src[i];
+      if (/\s/.test(c)) { i++; continue; }
+      if (c === '#') { while (i < src.length && src[i] !== '\n') i++; continue; }
+      let m;
+      const resto = src.slice(i);
+      if ((m = resto.match(/^\d+(?:[.,]\d+)?/))) { toks.push({ k: 'num', n: parseFloat(m[0].replace(',', '.')), raw: m[0] }); i += m[0].length; continue; }
+      if ((m = resto.match(/^"([^"]*)"?/))) { toks.push({ k: 'str', s: m[1], raw: m[0] }); i += m[0].length; continue; }
+      if ((m = resto.match(/^[A-Za-zÀ-ÿ_?][A-Za-zÀ-ÿ0-9_]*/))) { toks.push({ k: 'pal', v: norm(m[0]), raw: m[0] }); i += m[0].length; continue; }
+      if ((m = resto.match(/^(==|!=|<=|>=|[=<>+\-*/()[\]])/))) { toks.push({ k: 'op', v: m[0], raw: m[0] }); i += m[0].length; continue; }
+      throw new ErrorChico(`No conozco el símbolo "${c}".`);
+    }
+    return toks;
+  }
+
+  // ---------- Parser ----------
+  function distancia(a, b) {
+    const d = Array.from({ length: a.length + 1 }, (_, i) => [i]);
+    for (let j = 1; j <= b.length; j++) d[0][j] = j;
+    for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++)
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    return d[a.length][b.length];
+  }
+  function sugerir(w) {
+    const cand = [...descubiertos].filter(k => k !== 'variable').concat([...vars.keys()], [...procs.keys()]);
+    let mejor = null, md = 3;
+    for (const c of cand) { const dd = distancia(w, c); if (dd < md) { md = dd; mejor = c; } }
+    return mejor;
+  }
+
+  class Parser {
+    constructor(toks, procsNuevos) { this.t = toks; this.i = 0; this.pn = procsNuevos; }
+    ver(o = 0) { return this.t[this.i + o]; }
+    sig() { return this.t[this.i++]; }
+    fin() { return this.i >= this.t.length; }
+    esOp(v, o = 0) { const t = this.ver(o); return t && t.k === 'op' && t.v === v; }
+    programa() { const out = []; while (!this.fin()) out.push(this.instr()); return out; }
+    bloque(ej) {
+      if (!this.esOp('[')) throw new ErrorChico('Acá va un corchete [ con las instrucciones adentro.', ej);
+      this.sig();
+      const out = [];
+      for (;;) {
+        if (this.fin()) throw new ErrorChico('Falta cerrar el corchete ].', ej);
+        if (this.esOp(']')) { this.sig(); return out; }
+        out.push(this.instr());
+      }
+    }
+    instr() {
+      const tk = this.sig();
+      if (tk.k === 'op' && tk.v === ']') throw new ErrorChico('Sobra un corchete ].');
+      if (tk.k === 'num') throw new ErrorChico(`Un número solo no hace nada. ¿Qué querés hacer con ${tk.raw}?`, `avanzar ${tk.raw}`);
+      if (tk.k !== 'pal') throw new ErrorChico(`No esperaba "${tk.raw}" acá. Cada instrucción empieza con una palabra, como avanzar.`);
+      let w = tk.v;
+      if (w === 'por' && this.ver() && this.ver().v === 'siempre') { this.sig(); w = 'por_siempre'; }
+      if (this.esOp('=')) {
+        this.sig();
+        const nombre = ALIAS[w] || w;
+        if (!esVarJuego(w) && (CMDS[nombre] || PALABRAS.has(w) || SOLO_DOCENTE.has(w))) throw new ErrorChico(`"${tk.raw}" ya es una palabra de la tortuga. Elegí otro nombre para tu caja.`, 'lado = 50');
+        return { t: 'set', n: w, e: this.expr(false, 'lado = 50') };
+      }
+      const n = ALIAS[w] || w;
+      switch (n) {
+        case 'repetir': { const c = this.expr(false, CMDS.repetir.ej, 'repetir'); return { t: 'rep', c, b: this.bloque(CMDS.repetir.ej) }; }
+        case 'por_siempre': return { t: 'siempre', b: this.bloque(CMDS.por_siempre.ej) };
+        case 'si': {
+          const c = this.expr(true, CMDS.si.ej, 'si');
+          const b = this.bloque(CMDS.si.ej);
+          let e = null;
+          if (this.ver() && this.ver().k === 'pal' && this.ver().v === 'sino') { this.sig(); e = this.bloque(CMDS.si.ej); }
+          return { t: 'si', c, b, e };
+        }
+        case 'regla': {
+          const desde = this.i;
+          const st = this.instr();
+          return { t: 'regla', ast: [st], src: this.t.slice(desde, this.i).map(t => t.raw).join(' ') };
+        }
+        case 'aprender': {
+          const nm = this.sig();
+          if (!nm || nm.k !== 'pal') throw new ErrorChico('Después de aprender va el nombre de la palabra nueva.', CMDS.aprender.ej);
+          if (CMDS[ALIAS[nm.v] || nm.v] || PALABRAS.has(nm.v)) throw new ErrorChico(`"${nm.raw}" ya es una palabra de la tortuga. Elegí otro nombre.`);
+          this.pn.add(nm.v);
+          return { t: 'def', n: nm.v, b: this.bloque(CMDS.aprender.ej) };
+        }
+      }
+      if (SOLO_DOCENTE.has(n)) {
+        const a = [];
+        if (this.ver() && this.ver().k === 'num') a.push(this.sig().n);
+        else if (this.ver() && this.ver().k === 'pal' && this.ver().v === 'todo') this.sig();
+        return { t: 'cmd', n, a };
+      }
+      const c = CMDS[n];
+      if (c && c.arg !== 'esp') {
+        const a = [];
+        if (c.arg === 'num' || c.arg === 'valor') a.push(this.expr(false, c.ej, n));
+        else if (c.arg === 'color') {
+          const p = this.ver();
+          if (!p || p.k !== 'pal') throw new ErrorChico('¿De qué color?', 'color amarillo');
+          this.sig(); a.push(p.v);
+        } else if (c.arg === 'opc') {
+          const p = this.ver();
+          if (p && p.k === 'num') { this.sig(); a.push(p.n); }
+          else if (p && p.k === 'pal' && !CMDS[ALIAS[p.v] || p.v]) { this.sig(); a.push(p.v); }
+        } else if (c.arg === 'palabra') {
+          const p = this.ver();
+          if (p && p.k === 'pal') { this.sig(); a.push(ALIAS[p.v] || p.v); }
+        }
+        return { t: 'cmd', n, a };
+      }
+      if (procs.has(w) || this.pn.has(w)) return { t: 'llamar', n: w };
+      if (vars.has(w)) throw new ErrorChico(`"${tk.raw}" es una de tus cajas y vale ${fmt(vars.get(w))}. Usala dentro de un comando:`, `avanzar ${tk.raw}`);
+      if (SENSORES[w] || c) throw new ErrorChico(`"${tk.raw}" va adentro de otro comando.`, descubiertos.has(w) && CMDS[w] ? CMDS[w].ej : null);
+      const s = sugerir(w);
+      if (s) throw new ErrorChico(`No conozco "${tk.raw}". ¿Quisiste decir ${s}?`);
+      throw new ErrorChico(`No conozco "${tk.raw}". Escribí ayuda para ver los comandos.`);
+    }
+    expr(cond, ej, quien) {
+      const p = this.ver();
+      if (!p || (p.k === 'op' && (p.v === '[' || p.v === ']')) || (p.k === 'pal' && (CMDS[ALIAS[p.v] || p.v] && !SENSORES[p.v] && p.v !== 'azar' && !esVarJuego(p.v)))) {
+        throw new ErrorChico(quien ? `${quien} necesita un número.` : 'Falta un número.', ej);
+      }
+      return this.comp(cond);
+    }
+    comp(cond) {
+      let a = this.suma();
+      const p = this.ver();
+      if (p && p.k === 'op' && (['==', '!=', '<', '>', '<=', '>='].includes(p.v) || (cond && p.v === '='))) {
+        this.sig();
+        a = { t: 'bin', o: p.v === '=' ? '==' : p.v, a, b: this.suma() };
+      }
+      return a;
+    }
+    suma() {
+      let a = this.mult();
+      while (this.esOp('+') || this.esOp('-')) { const o = this.sig().v; a = { t: 'bin', o, a, b: this.mult() }; }
+      return a;
+    }
+    mult() {
+      let a = this.unario();
+      while (this.esOp('*') || this.esOp('/')) { const o = this.sig().v; a = { t: 'bin', o, a, b: this.unario() }; }
+      return a;
+    }
+    unario() {
+      if (this.esOp('-')) { this.sig(); return { t: 'neg', a: this.unario() }; }
+      return this.prim();
+    }
+    prim() {
+      const tk = this.sig();
+      if (!tk) throw new ErrorChico('Falta un número al final.');
+      if (tk.k === 'num') return { t: 'num', v: tk.n };
+      if (tk.k === 'str') return { t: 'str', v: tk.s };
+      if (tk.k === 'op' && tk.v === '(') {
+        const e = this.comp(true);
+        if (!this.esOp(')')) throw new ErrorChico('Falta cerrar el paréntesis ).');
+        this.sig(); return e;
+      }
+      if (tk.k === 'pal') {
+        if (tk.v === 'azar') return { t: 'azar', a: this.unario() };
+        if (tk.v === 'no') return { t: 'no', a: this.unario() };
+        if (CMDS[ALIAS[tk.v] || tk.v] && !SENSORES[tk.v] && !esVarJuego(tk.v)) throw new ErrorChico(`Acá esperaba un número, pero encontré "${tk.raw}".`);
+        return { t: 'var', n: tk.v, raw: tk.raw };
+      }
+      throw new ErrorChico(`Acá esperaba un número, pero encontré "${tk.raw}".`);
+    }
+  }
+
+  // ---------- Intérprete ----------
+  let parar = false, corriendo = false, ops = 0, prof = 0, enBucle = 0;
+  const cuadro = () => new Promise(r => requestAnimationFrame(() => r()));
+  function chequear() { if (parar) throw new Parada(); }
+  async function respiro() { if (++ops % 400 === 0) { dibujarTortuga(); await new Promise(r => setTimeout(r, 0)); } }
+  function num(v, quien) {
+    if (typeof v !== 'number' || !isFinite(v)) throw new ErrorChico(`${quien || 'Esto'} necesita un número, pero recibió ${fmt(v)}.`);
+    return v;
+  }
+  function ev(e) {
+    switch (e.t) {
+      case 'num': return e.v;
+      case 'str': return e.v;
+      case 'neg': return -num(ev(e.a));
+      case 'no': return !ev(e.a);
+      case 'azar': usar('azar'); return Math.floor(Math.random() * (num(ev(e.a), 'azar') + 1));
+      case 'var':
+        if (SENSORES[e.n]) {
+          if (e.n === 'tocando_borde') { usar('tocando_borde'); const r = SENSORES[e.n](); if (r) stats.borde++; return r; }
+          return SENSORES[e.n]();
+        }
+        if (vars.has(e.n)) return vars.get(e.n);
+        throw new ErrorChico(`Todavía no hay una caja llamada "${e.raw}". Primero creala:`, `${e.raw} = 50`);
+      case 'bin': {
+        const a = ev(e.a), b = ev(e.b);
+        switch (e.o) {
+          case '+': return typeof a === 'string' || typeof b === 'string' ? fmt(a) + fmt(b) : num(a) + num(b);
+          case '-': return num(a) - num(b);
+          case '*': return num(a) * num(b);
+          case '/': if (num(b) === 0) throw new ErrorChico('No se puede dividir por cero.'); return num(a) / b;
+          case '==': return a === b;
+          case '!=': return a !== b;
+          case '<': return num(a) < num(b);
+          case '>': return num(a) > num(b);
+          case '<=': return num(a) <= num(b);
+          case '>=': return num(a) >= num(b);
+        }
+      }
+    }
+  }
+  async function mover(d) {
+    const pasos = T.vel === 0 ? 1 : Math.max(1, Math.ceil(Math.abs(d) / PX[T.vel]));
+    const sx = Math.sin(T.h * Math.PI / 180), sy = Math.cos(T.h * Math.PI / 180);
+    if (T.lapiz && T.color !== 'negro') agregar(stats.colores, T.color);
+    for (let i = 0; i < pasos; i++) {
+      chequear();
+      const tramo = d / pasos;
+      const nx = T.x + sx * tramo, ny = T.y + sy * tramo;
+      if (T.lapiz) trazo(T.x, T.y, nx, ny);
+      T.x = nx; T.y = ny;
+      if (T.vel !== 0) { dibujarTortuga(); await cuadro(); }
+    }
+    if (T.vel === 0) await respiro();
+  }
+  async function girar(a) {
+    T.h = ((T.h + a) % 360 + 360) % 360;
+    if (T.vel !== 0) { dibujarTortuga(); if (T.vel < 9) await cuadro(); } else await respiro();
+  }
+  async function bloque(b) { for (const s of b) { chequear(); await ejecutar(s); } }
+  async function ejecutar(s) {
+    switch (s.t) {
+      case 'set':
+        usar('variable'); vars.set(s.n, ev(s.e)); stats.sets++; if (enBucle) stats.setsBucle++; pintarEstado(); return;
+      case 'rep': {
+        usar('repetir'); stats.reps++;
+        const n = Math.floor(num(ev(s.c), 'repetir'));
+        if (n > 100000) throw new ErrorChico('¡Son demasiadas vueltas! Probá con menos de 100000.');
+        if (n > 1) agregar(stats.conteos, n);
+        enBucle++;
+        try { for (let i = 0; i < n; i++) { chequear(); await bloque(s.b); await respiro(); } } finally { enBucle--; }
+        return;
+      }
+      case 'siempre':
+        usar('por_siempre'); enBucle++;
+        try { for (;;) { chequear(); await bloque(s.b); dibujarTortuga(); await cuadro(); } } finally { enBucle--; }
+      case 'si':
+        usar('si'); stats.sis++;
+        if (ev(s.c)) await bloque(s.b);
+        else if (s.e) { stats.sinos++; await bloque(s.e); }
+        return;
+      case 'def':
+        usar('aprender'); if (!procs.has(s.n)) stats.defs++;
+        procs.set(s.n, s.b);
+        decir(`Ahora la tortuga sabe hacer: ${s.n}`, 'ok');
+        return;
+      case 'llamar': {
+        if (!procs.has(s.n)) throw new ErrorChico(`Todavía no le enseñaste "${s.n}".`);
+        if (prof > 300) throw new ErrorChico(`"${s.n}" se llama a sí mismo demasiadas veces.`);
+        stats.llamadas++;
+        prof++; try { await bloque(procs.get(s.n)); } finally { prof--; }
+        return;
+      }
+      case 'regla': return agregarRegla(s);
+      case 'cmd': return comando(s);
+    }
+  }
+  async function comando(s) {
+    const n = s.n;
+    usar(n);
+    if (V && SOLO_TORTUGA.has(n)) throw new ErrorChico('La tortuga está guardada mientras jugás a la viborita. Para volver a dibujar:', 'salir');
+    if (!V && SOLO_JUEGO.has(n)) throw new ErrorChico(`${n} sirve adentro de un juego. Primero abrilo:`, 'juego viborita');
+    switch (n) {
+      case 'reglas':
+        if (s.a[0] === 'originales') { V.reglas = reglasOriginales(); decir('Las reglas volvieron a ser las originales.', 'ok'); }
+        return mostrarReglas();
+      case 'borrar_regla': {
+        const i = Math.floor(num(ev(s.a[0]), 'borrar regla'));
+        if (i < 1 || i > V.reglas.length) throw new ErrorChico(`No hay regla ${i}. Hay ${V.reglas.length}.`, 'reglas');
+        const [r] = V.reglas.splice(i - 1, 1);
+        decir(`Borraste la regla ${i}: ${r.src}`, 'ok');
+        return mostrarReglas();
+      }
+      case 'crecer': vars.set('largo', numJ('largo', 3) + 1); pintarEstado(); return;
+      case 'perder_vida': vars.set('vidas', numJ('vidas', 0) - 1); V.perdio = true; pintarEstado(); return;
+      case 'nueva_manzana':
+        V.manzanas = V.manzanas.filter(m => !(m.x === V.cuerpo[0].x && m.y === V.cuerpo[0].y));
+        ponerManzana(); return;
+      case 'fin_del_juego': V.fin = true; return;
+      case 'bip': tono([[988, .05]]); return;
+      case 'pausa': V.pausa = !V.pausa; decir(V.pausa ? 'Juego en pausa. Escribí pausa o apretá ESC para seguir.' : 'Seguimos.', 'tenue'); dibujarJuego(); return;
+      case 'salir': return salirJuego();
+      case 'avanzar': stats.movs++; return mover(num(ev(s.a[0]), n));
+      case 'retroceder': stats.movs++; return mover(-num(ev(s.a[0]), n));
+      case 'derecha': stats.movs++; return girar(num(ev(s.a[0]), n));
+      case 'izquierda': stats.movs++; return girar(-num(ev(s.a[0]), n));
+      case 'color': {
+        const c = s.a[0];
+        if (!(c in COLORES)) throw new ErrorChico(`No tengo el color "${c}". Tengo: ${Object.keys(COLORES).join(', ')}.`);
+        T.color = c; dibujarTortuga(); return;
+      }
+      case 'grosor': T.grosor = Math.max(1, Math.min(40, num(ev(s.a[0]), n))); return;
+      case 'levantar': T.lapiz = false; dibujarTortuga(); return;
+      case 'bajar': T.lapiz = true; dibujarTortuga(); return;
+      case 'centro': T.x = 0; T.y = 0; T.h = 0; dibujarTortuga(); return;
+      case 'limpiar': limpiarTodo(); return;
+      case 'velocidad': if (V) { vars.set('velocidad', num(ev(s.a[0]), n)); pintarEstado(); return; } T.vel = Math.max(0, Math.min(10, Math.round(num(ev(s.a[0]), n)))); pintarEstado(); return;
+      case 'esperar': {
+        const fin = performance.now() + num(ev(s.a[0]), n) * 1000;
+        while (performance.now() < fin) { chequear(); await cuadro(); }
+        return;
+      }
+      case 'escribir': decir(fmt(ev(s.a[0])), 'ok'); return;
+      case 'variables':
+        if (!vars.size) { decirHTML(`Todavía no tenés cajas. Creá una así: ${chip('lado = 50')}`); return; }
+        for (const [k, v] of vars) decir(`${k} = ${fmt(v)}`, 'ok');
+        return;
+      case 'ayuda': return mostrarAyuda(s.a[0]);
+      case 'pista': return mostrarPista();
+      case 'sonido':
+        extra.sonido = s.a[0] !== 'no';
+        decir(extra.sonido ? 'Pitidos prendidos.' : 'Pitidos apagados.', 'ok'); tono([[880, .08]]); guardar();
+        return;
+      case 'forma': {
+        const f = s.a[0], disp = disponibles('forma');
+        if (!f) { decir(`Formas que tenés: ${disp.join(', ')}`, 'ok'); return; }
+        if (!disp.includes(f)) {
+          const nv = nivelDe('forma', f);
+          decir(nv ? `La forma ${f} se gana en el nivel ${nv}.` : `No tengo la forma "${f}". Tenés: ${disp.join(', ')}.`, 'tenue');
+          return;
+        }
+        T.forma = extra.forma = f; dibujarTortuga(); guardar(); return;
+      }
+      case 'monitor': {
+        const m = s.a[0], disp = disponibles('monitor');
+        if (!m) { decir(`Monitores que tenés: ${disp.join(', ')}`, 'ok'); return; }
+        if (!disp.includes(m)) {
+          const nv = nivelDe('monitor', m);
+          decir(nv ? `El monitor ${m} se gana en el nivel ${nv}.` : `No tengo el monitor "${m}". Tenés: ${disp.join(', ')}.`, 'tenue');
+          return;
+        }
+        extra.monitor = m; aplicarMonitor(m); dibujarTortuga(); dibujarGuia(); dibujarJuego(); guardar(); return;
+      }
+      case 'desafio': {
+        const a = s.a[0];
+        if (a === undefined) return listarDesafios();
+        if (a === 'salir' || a === 0) return salirDesafio('Saliste del desafío.');
+        if (typeof a === 'number') return empezarDesafio(Math.floor(a));
+        decir(`No entiendo "${a}". Probá desafio 1 o desafio salir.`, 'error');
+        return;
+      }
+      case 'juego':
+        if (s.a[0] === 'viborita' || !s.a[0]) return empezarJuego();
+        decir(`No encuentro el juego "${s.a[0]}". Por ahora está: viborita`, 'tenue');
+        return;
+      case 'desbloquear': {
+        const hasta = s.a.length ? Math.max(0, Math.min(MAX_NIVEL, Math.floor(s.a[0]))) : MAX_NIVEL;
+        subirNivel(hasta);
+        decir(`Modo docente: desbloqueado hasta el nivel ${hasta}.`, 'ok');
+        return;
+      }
+      case 'reiniciar':
+        nivel = 0; descubiertos.clear(); stats = nuevoStats(); extra = nuevoExtra();
+        aplicarMonitor('verde'); T.forma = 'flecha'; salirDesafio(); if (V) salirJuego(true);
+        vars.clear(); procs.clear(); grupo(0).forEach(k => descubiertos.add(k)); guardar(); limpiarTodo();
+        decir('Modo docente: progreso reiniciado. Los comandos secretos vuelven a estar escondidos.', 'ok');
+        return;
+    }
+  }
+  function limpiarTodo() {
+    pctx.clearRect(0, 0, W, H);
+    Object.assign(T, { x: 0, y: 0, h: 0 });
+    if (activo) { activo.trazos = []; activo.limpio = true; activo.ultimo = 0; }
+    dibujarTortuga();
+  }
+
+  function mostrarAyuda(tema) {
+    if (tema && tema !== 'ayuda') {
+      const k = tema === 'variables' && !descubiertos.has('variables') ? 'variable' : tema;
+      if (CMDS[k] && descubiertos.has(k)) { decirHTML(`<div class="ayuda-fila"><span>${chip(CMDS[k].ej)}</span><span class="tenue">${esc(CMDS[k].d)}</span></div>`); return; }
+      decir(CMDS[k] ? 'Ese comando todavía es secreto. ¡Seguí explorando!' : `No conozco "${tema}".`, 'tenue');
+      return;
+    }
+    decir('COMANDOS QUE YA DESCUBRISTE (tocá uno para probarlo):', 'ok');
+    for (const k of Object.keys(CMDS)) {
+      if (!descubiertos.has(k)) continue;
+      decirHTML(`<div class="ayuda-fila"><span>${chip(CMDS[k].ej)}</span><span class="tenue">${esc(CMDS[k].d)}</span></div>`);
+    }
+    decir(`COLORES: ${Object.keys(COLORES).join(', ')}`, 'tenue');
+    if (procs.size) decir(`PALABRAS QUE LE ENSEÑASTE: ${[...procs.keys()].join(', ')}`, 'ok');
+    const faltan = Object.keys(CMDS).filter(k => !descubiertos.has(k)).length;
+    if (faltan) decirHTML(`Hay ${faltan} comandos secretos más. Escribí ${chip('pista')} para ver tu desafío.`, 'descubre');
+  }
+
+  // ---------- VIBORITA.EXE ----------
+  const JV = ['velocidad', 'largo', 'puntaje', 'vidas'];
+  const SOLO_TORTUGA = new Set(['avanzar', 'retroceder', 'derecha', 'izquierda', 'levantar', 'bajar', 'centro', 'limpiar', 'grosor', 'desafio', 'forma']);
+  const SOLO_JUEGO = new Set(['reglas', 'borrar_regla', 'crecer', 'perder_vida', 'nueva_manzana', 'fin_del_juego', 'pausa', 'salir']);
+  const REGLAS_BASE = [
+    'si come_manzana [ crecer puntaje = puntaje + 1 nueva_manzana bip ]',
+    'si choca_pared [ perder_vida ]',
+    'si choca_cola [ perder_vida ]',
+    'si vidas == 0 [ fin_del_juego ]'
+  ];
+  const N = 20, C = W / N;
+  const juegoCv = document.getElementById('juego');
+  const jctx = juegoCv.getContext('2d');
+  juegoCv.width = W * dpr; juegoCv.height = H * dpr; jctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  let V = null, turnoJuego = 0;
+  function esVarJuego(w) { return !!V && JV.includes(w); }
+  function numJ(k, def) { const v = vars.get(k); return typeof v === 'number' && isFinite(v) ? v : def; }
+  function reglasOriginales() {
+    return REGLAS_BASE.map(src => ({ src, ast: new Parser(tokenizar(src), new Set()).programa() }));
+  }
+  function ponerManzana() {
+    const libres = [];
+    for (let x = 0; x < N; x++) for (let y = 0; y < N; y++)
+      if (!V.cuerpo.some(c => c.x === x && c.y === y) && !V.manzanas.some(m => m.x === x && m.y === y)) libres.push({ x, y });
+    if (libres.length) V.manzanas.push(libres[Math.floor(Math.random() * libres.length)]);
+  }
+  function viboritaAlCentro() {
+    V.cuerpo = [{ x: 10, y: 10 }, { x: 9, y: 10 }, { x: 8, y: 10 }];
+    V.dir = { x: 1, y: 0 }; V.cola = []; V.empezo = false;
+    V.sens = {};
+  }
+  function empezarJuego() {
+    if (V) { decir('La viborita ya está abierta. Para cerrarla: salir', 'tenue'); return; }
+    if (activo) salirDesafio();
+    V = { reglas: reglasOriginales(), manzanas: [], pausa: false, fin: false, perdio: false, sens: {}, ocupado: false };
+    vars.set('velocidad', 6); vars.set('largo', 3); vars.set('puntaje', 0); vars.set('vidas', 3);
+    viboritaAlCentro(); ponerManzana();
+    for (const c of [lienzo, capa, guia]) c.hidden = true;
+    juegoCv.hidden = false;
+    document.getElementById('titulo-pantalla').textContent = '═ VIBORITA.EXE ═';
+    decir('Cargando VIBORITA.EXE .. OK', 'tenue');
+    decir('Mové la viborita con las FLECHAS. Mientras jugás, podés escribir comandos.', 'ok');
+    decirHTML(`Mirá cómo está hecho el juego: ${chip('reglas')}   Cambiá una caja: ${chip('velocidad = 12')}`, 'descubre');
+    pintarEstado(); dibujarJuego();
+    const yo = ++turnoJuego;
+    bucleJuego(yo);
+  }
+  function salirJuego(silencio) {
+    if (!V) return;
+    turnoJuego++; V = null;
+    for (const k of JV) vars.delete(k);
+    for (const c of [lienzo, capa, guia]) c.hidden = false;
+    juegoCv.hidden = true;
+    document.getElementById('titulo-pantalla').textContent = '═ PANTALLA ═';
+    if (!silencio) decir('Cerraste VIBORITA.EXE. Volviste a la tortuga.', 'tenue');
+    pintarEstado(); dibujarTortuga();
+  }
+  function mostrarReglas() {
+    decir('REGLAS DE LA VIBORITA (se revisan cada vez que avanza un casillero):', 'descubre');
+    if (!V.reglas.length) decir('  (no hay reglas: la viborita no sabe hacer nada)', 'tenue');
+    V.reglas.forEach((r, i) => decir(`${String(i + 1).padStart(2)}. ${r.src}`, r.propia ? 'descubre' : 'ok'));
+    decirHTML(`Agregá una: ${chip('regla si come_manzana [ velocidad = velocidad + 1 ]')}`, 'tenue');
+    decirHTML(`Borrá una: ${chip('borrar regla 2')}   Volver al principio: ${chip('reglas originales')}`, 'tenue');
+  }
+  function buscarProhibido(b) {
+    for (const s of b) {
+      if (s.t === 'siempre') return 'por_siempre';
+      if (s.t === 'cmd' && s.n === 'esperar') return 'esperar';
+      for (const k of ['b', 'e', 'ast']) if (Array.isArray(s[k])) { const r = buscarProhibido(s[k]); if (r) return r; }
+    }
+    return null;
+  }
+  function agregarRegla(s) {
+    if (!V) throw new ErrorChico('Las reglas son para los juegos. Primero abrí uno:', 'juego viborita');
+    const mal = buscarProhibido(s.ast);
+    if (mal) throw new ErrorChico(`Una regla no puede usar ${mal}: las reglas ya se repiten solas en cada paso del juego.`);
+    V.reglas.push({ src: s.src, ast: s.ast, propia: true });
+    decir(`Regla ${V.reglas.length} agregada: ${s.src}`, 'ok');
+    if (!extra.reglaPropia) { extra.reglaPropia = true; sumarPuntos(15, 'tu primera regla de juego'); }
+  }
+  async function paso() {
+    const d = V.cola.shift() || V.dir; V.dir = d;
+    const h = V.cuerpo[0];
+    let nx = h.x + d.x, ny = h.y + d.y;
+    const pared = nx < 0 || ny < 0 || nx >= N || ny >= N;
+    nx = (nx + N) % N; ny = (ny + N) % N;
+    const cola = V.cuerpo.slice(0, -1).some(c => c.x === nx && c.y === ny);
+    V.cuerpo.unshift({ x: nx, y: ny });
+    const come = V.manzanas.some(m => m.x === nx && m.y === ny);
+    V.sens = { come_manzana: come, choca_pared: pared, choca_cola: cola };
+    V.perdio = false;
+    const respaldo = JSON.stringify(stats);
+    for (let i = 0; i < V.reglas.length; i++) {
+      enRegla = true;
+      try { await bloque(V.reglas[i].ast); }
+      catch (e) {
+        enRegla = false;
+        if (e instanceof Parada) break;
+        V.pausa = true;
+        decir(`La regla ${i + 1} tiene un problema y el juego se pausó:`, 'error');
+        mostrarError(e);
+        decirHTML(`Podés borrarla con ${chip('borrar regla ' + (i + 1))} y seguir con ${chip('pausa')}`, 'tenue');
+        break;
+      }
+      enRegla = false;
+      if (!V || V.fin) break;
+    }
+    enRegla = false;
+    stats = JSON.parse(respaldo);
+    if (!V) return;
+    const largo = Math.max(1, Math.min(N * N, Math.floor(numJ('largo', 3))));
+    while (V.cuerpo.length > largo) V.cuerpo.pop();
+    if (V.fin) { tono([[523, .15], [392, .15], [262, .4]]); decir(`FIN DEL JUEGO. Puntaje: ${fmt(vars.get('puntaje'))}. Apretá una flecha para jugar de nuevo.`, 'descubre'); }
+    else if (V.perdio) { tono([[220, .2]]); vars.set('largo', 3); viboritaAlCentro(); }
+    V.sens = {};
+    pintarEstado();
+  }
+  async function bucleJuego(yo) {
+    while (V && turnoJuego === yo) {
+      if (!V.pausa && !V.fin && V.empezo) await paso();
+      if (!V || turnoJuego !== yo) return;
+      dibujarJuego();
+      const vel = Math.max(1, Math.min(30, numJ('velocidad', 6)));
+      await new Promise(r => setTimeout(r, 1000 / vel));
+    }
+  }
+  function girarViborita(k) {
+    const D = { ArrowUp: { x: 0, y: -1 }, ArrowDown: { x: 0, y: 1 }, ArrowLeft: { x: -1, y: 0 }, ArrowRight: { x: 1, y: 0 } }[k];
+    if (V.fin) {
+      V.fin = false; vars.set('puntaje', 0); vars.set('vidas', 3); vars.set('largo', 3);
+      V.manzanas = []; viboritaAlCentro(); ponerManzana(); pintarEstado();
+    }
+    const ult = V.cola[V.cola.length - 1] || V.dir;
+    if (V.cuerpo.length > 1 && D.x === -ult.x && D.y === -ult.y) return;
+    if (D.x === ult.x && D.y === ult.y && V.empezo) return;
+    if (V.cola.length < 3) V.cola.push(D);
+    V.empezo = true; V.pausa = false;
+  }
+  function dibujarJuego() {
+    if (!V) return;
+    const cs = getComputedStyle(document.documentElement);
+    const fos = cs.getPropertyValue('--fosforo').trim() || '#3dff7a';
+    const tenue = cs.getPropertyValue('--fosforo-tenue').trim() || '#5cc785';
+    jctx.clearRect(0, 0, W, H);
+    jctx.fillStyle = tenue; jctx.globalAlpha = .25;
+    for (let x = 0; x < N; x++) for (let y = 0; y < N; y++) jctx.fillRect(x * C + C / 2 - 1, y * C + C / 2 - 1, 2, 2);
+    jctx.globalAlpha = 1;
+    for (const m of V.manzanas) {
+      jctx.fillStyle = '#ff5555'; jctx.beginPath(); jctx.arc(m.x * C + C / 2, m.y * C + C / 2 + 2, C * .32, 0, Math.PI * 2); jctx.fill();
+      jctx.strokeStyle = '#55ff55'; jctx.lineWidth = 3; jctx.beginPath(); jctx.moveTo(m.x * C + C / 2, m.y * C + C * .28); jctx.lineTo(m.x * C + C * .62, m.y * C + C * .12); jctx.stroke();
+    }
+    const col = T.color === 'arcoiris' || T.color === 'negro' || !COLORES[T.color] ? fos : COLORES[T.color];
+    V.cuerpo.forEach((c, i) => {
+      jctx.fillStyle = col; jctx.globalAlpha = i === 0 ? 1 : Math.max(.45, 1 - i * .03);
+      jctx.fillRect(c.x * C + 2, c.y * C + 2, C - 4, C - 4);
+    });
+    jctx.globalAlpha = 1;
+    const h = V.cuerpo[0], d = V.dir;
+    jctx.fillStyle = '#000';
+    for (const s of [-1, 1]) {
+      const ex = h.x * C + C / 2 + d.x * 6 + (d.y ? s * 6 : 0), ey = h.y * C + C / 2 + d.y * 6 + (d.x ? s * 6 : 0);
+      jctx.fillRect(ex - 2, ey - 2, 4, 4);
+    }
+    let msg = null;
+    if (V.fin) msg = ['FIN DEL JUEGO', `PUNTAJE ${fmt(vars.get('puntaje'))} · FLECHA PARA JUGAR`];
+    else if (V.pausa) msg = ['PAUSA', 'ESC PARA SEGUIR'];
+    else if (!V.empezo) msg = ['APRETÁ UNA FLECHA', 'PARA EMPEZAR'];
+    if (msg) {
+      jctx.fillStyle = 'rgba(0,0,0,.6)'; jctx.fillRect(0, H / 2 - 50, W, 100);
+      jctx.fillStyle = fos; jctx.textAlign = 'center';
+      jctx.font = '44px VT323, monospace'; jctx.fillText(msg[0], W / 2, H / 2 - 4);
+      jctx.font = '26px VT323, monospace'; jctx.fillText(msg[1], W / 2, H / 2 + 30);
+    }
+  }
+
+  // ---------- Bucle de la terminal ----------
+  let buffer = '';
+  const historial = []; let hi = 0;
+  function balance(s) { let b = 0; for (const t of s) { if (t === '[') b++; else if (t === ']') b--; } return b; }
+  function setCorriendo(v) {
+    corriendo = v; bParar.disabled = !v;
+    linea.classList.toggle('ocupada', v);
+    promptEl.textContent = v ? '[trabajando... ESC para parar] ' : (buffer ? 'More? ' : PROMPT);
+    promptEl.classList.toggle('trabajando', v);
+  }
+  async function correr(src, { eco = true, contar = true } = {}) {
+    if (eco) decir(`${PROMPT}${src}`, 'ok');
+    src = src.replace(/^\s*borrar\s+regla\s+/i, 'borrar_regla ');
+    let prog;
+    try { prog = new Parser(tokenizar(src), new Set()).programa(); }
+    catch (e) { mostrarError(e); return; }
+    { const m = src.match(/^\s*regla\s+([\s\S]*?)\s*$/i); if (m && prog.length === 1 && prog[0].t === 'regla') prog[0].src = m[1].replace(/\s+/g, ' '); }
+    const respaldo = JSON.parse(JSON.stringify(stats));
+    const nCmds = contarInstr(prog);
+    if (activo) activo.limpio = false;
+    parar = false; setCorriendo(true);
+    try { await bloque(prog); }
+    catch (e) { if (e instanceof Parada) decir('^C  Paraste a la tortuga.', 'tenue'); else mostrarError(e); }
+    finally {
+      setCorriendo(false); parar = false; enBucle = 0; dibujarTortuga();
+      if (!contar) stats = respaldo;
+      if (activo) {
+        if (activo.recien) activo.recien = false;
+        else { activo.cmds = activo.limpio ? nCmds : activo.cmds + nCmds; revisarDesafio(); }
+      }
+      revisarLogros(); guardar();
+    }
+  }
+  function mostrarError(e) {
+    if (e instanceof ErrorChico) decirHTML(esc(e.message) + (e.ej ? ' Por ejemplo: ' + chip(e.ej) : ''), 'error');
+    else { decir('Error general. Probá de nuevo.', 'error'); console.error(e); }
+  }
+
+  entrada.addEventListener('keydown', e => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      if (corriendo) return;
+      const l = entrada.value;
+      poner('');
+      if (!l.trim() && !buffer) { decir(PROMPT, 'ok'); return; }
+      if (l.trim()) { historial.push(l); hi = historial.length; }
+      buffer = buffer ? buffer + '\n' + l : l;
+      if (balance(buffer) > 0) {
+        decir(`${buffer.includes('\n') ? 'More? ' : PROMPT}${l}`, 'ok');
+        promptEl.textContent = 'More? ';
+        return;
+      }
+      const src = buffer; const multi = src.includes('\n'); buffer = ''; promptEl.textContent = PROMPT;
+      if (multi) { decir(`More? ${l}`, 'ok'); correr(src, { eco: false }); }
+      else correr(src);
+    } else if (V && e.key.startsWith('Arrow')) {
+      return;
+    } else if (e.key === 'ArrowUp') {
+      if (hi > 0) { hi--; e.preventDefault(); poner(historial[hi]); }
+    } else if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      if (hi < historial.length - 1) { hi++; poner(historial[hi]); } else { hi = historial.length; poner(''); }
+    } else if (e.key === 'Tab') {
+      e.preventDefault();
+      const m = entrada.value.match(/([A-Za-zÀ-ÿ_]+)$/);
+      if (!m) return;
+      const pref = norm(m[1]);
+      const opc = [...descubiertos].filter(k => k !== 'variable' && k.startsWith(pref)).concat([...vars.keys(), ...procs.keys()].filter(k => k.startsWith(pref)));
+      if (opc.length === 1) poner(entrada.value.slice(0, -m[1].length) + opc[0] + ' ');
+      else if (opc.length > 1) decir(opc.join('   '), 'tenue');
+    }
+  });
+  linea.addEventListener('click', () => entrada.focus());
+  document.addEventListener('keydown', e => {
+    if (V && e.key.startsWith('Arrow')) { e.preventDefault(); girarViborita(e.key); dibujarJuego(); return; }
+    if (e.key === 'Escape' && corriendo) { parar = true; return; }
+    if (e.key === 'Escape' && V && !V.fin) { V.pausa = !V.pausa; dibujarJuego(); return; }
+    if (e.key === 'F1') { e.preventDefault(); if (!corriendo) correr('ayuda'); entrada.focus(); }
+    if (e.key === 'F2') { e.preventDefault(); if (!corriendo) correr('limpiar'); entrada.focus(); }
+  });
+  bParar.addEventListener('click', () => { parar = true; entrada.focus(); });
+  document.getElementById('b-ayuda').addEventListener('click', () => { if (!corriendo) correr('ayuda'); entrada.focus(); });
+  document.getElementById('b-limpiar').addEventListener('click', () => { if (!corriendo) correr('limpiar'); entrada.focus(); });
+
+  // ---------- Arranque ----------
+  cargar();
+  dibujarTortuga();
+  espejo();
+  const quieto = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const pausa = ms => new Promise(r => setTimeout(r, quieto ? 0 : ms));
+  (async () => {
+    setCorriendo(true);
+    for (const [t, ms] of [
+      ['TORTUGA-DOS versión 1.0', 120], ['(C) Taller de Videojuegos', 120], ['', 80],
+      ['Memoria: 640K ......... OK', 260], ['Pantalla CRT .......... OK', 200], ['Cargando TORTUGA.EXE .. OK', 320], ['', 60]
+    ]) { decir(t || ' ', 'tenue'); await pausa(ms); }
+    setCorriendo(false);
+    decir('¡Hola! Le das órdenes a la tortuga escribiendo, y ella dibuja. Así:', 'ok');
+    const vel = T.vel; T.vel = 0;
+    await correr('avanzar 100', { contar: false });
+    await correr('derecha 90', { contar: false });
+    await correr('avanzar 60', { contar: false });
+    T.vel = vel; pintarEstado();
+    decirHTML(`Ahora te toca a vos. Escribí ${chip('ayuda')} y apretá Enter.`, 'tenue');
+    decirHTML(`Hay comandos secretos. Para descubrirlos, cumplí los desafíos: ${chip('pista')}`, 'descubre');
+    entrada.focus({ preventScroll: true });
+  })();
+})();
+</script>
+
+</body>
+</html>

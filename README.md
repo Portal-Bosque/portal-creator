@@ -1,0 +1,24 @@
+# Creador de Videojuegos
+
+Material para un taller donde chicos de 8 años en adelante aprenden a **iterar creando videojuegos**: probar, recibir feedback y mejorar. En el camino aprenden conceptos básicos de programación (variables, `si`, repeticiones) y a usar herramientas de IA para música, sprites y sonidos.
+
+## Formato
+
+- 6 encuentros de 90 minutos, uno por semana.
+- Clases 1 a 3: conceptos de programación con la Terminal Tortuga.
+- Clases 4 a 6: cada chico arma su propio juego con ayuda de IA (Suno para música, un creador de sprites, ElevenLabs para voces y efectos).
+- Éxito: cada chico termina un juego jugable, lo muestra y entiende el ciclo probar → feedback → mejorar.
+
+## Terminal Tortuga
+
+[`terminal-tortuga/index.html`](terminal-tortuga/index.html) es una terminal estilo DOS de fósforo verde que corre en el navegador, sin instalar nada. Se abre el archivo y listo.
+
+- Comandos en castellano para mover una tortuga que dibuja (`avanzar 100`, `derecha 90`, ...). `ayuda` muestra lo que hay y se va descubriendo de a poco.
+- Niveles 0 a 5 con desafíos; `pista` muestra el progreso. Rangos por puntos y premios por nivel.
+- `desafio 1` a `desafio 7`: copiar una figura punteada, con 1 a 3 estrellas según cuántos comandos se usaron.
+- `juego viborita`: el juego de la viborita armado con **cajas** (velocidad, largo, puntaje, vidas) y **reglas** con `si` que los chicos pueden leer, cambiar y borrar (`reglas`, `regla si ...`, `borrar regla N`, `reglas originales`).
+- Comandos para el docente: `desbloquear N`, `reiniciar`.
+
+## Documentos
+
+- [`docs/resumen-taller.pdf`](docs/resumen-taller.pdf): resumen de una página del taller.
