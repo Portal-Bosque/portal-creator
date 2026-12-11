@@ -177,7 +177,7 @@ export const assets = pgTable(
       .notNull()
       .references(() => usuarios.id, { onDelete: "cascade" }),
     tipo: tipoAssetEnum("tipo").notNull(),
-    proveedor: text("proveedor").notNull(), // "spritecook" | "elevenlabs" | "suno"
+    proveedor: text("proveedor").notNull(), // "ai-gateway" | "elevenlabs" | "spritecook" | "suno"
     prompt: text("prompt").notNull(),
     // Para enseñar a iterar: cada versión apunta a la anterior.
     versionDe: uuid("version_de"),

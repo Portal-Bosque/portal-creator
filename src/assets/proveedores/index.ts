@@ -6,7 +6,7 @@ import { suno } from "./suno";
 
 /** Orden de preferencia por tipo: se usa el primero que esté configurado. */
 const PREFERENCIA: Record<TipoAsset, ProveedorAssets[]> = {
-  sprite: [spritecook, gatewaySprites],
+  sprite: [gatewaySprites, spritecook],
   sonido: [elevenlabs],
   musica: [suno, elevenlabs],
 };
