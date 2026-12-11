@@ -1079,6 +1079,7 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1
     if (mal) throw new ErrorChico(`Una regla no puede usar ${mal}: las reglas ya se repiten solas en cada paso del juego.`);
     V.reglas.push({ src: s.src, ast: s.ast, propia: true });
     decir(`Regla ${V.reglas.length} agregada: ${s.src}`, 'ok');
+    window.__contar && window.__contar('reglas_viborita');
     if (!extra.reglaPropia) { extra.reglaPropia = true; sumarPuntos(15, 'tu primera regla de juego'); }
   }
   async function paso() {
@@ -1148,7 +1149,9 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1
     jctx.fillStyle = tenue; jctx.globalAlpha = .25;
     for (let x = 0; x < N; x++) for (let y = 0; y < N; y++) jctx.fillRect(x * C + C / 2 - 1, y * C + C / 2 - 1, 2, 2);
     jctx.globalAlpha = 1;
+    const spr = window.__sprites || {};
     for (const m of V.manzanas) {
+      if (spr.manzana) { jctx.drawImage(spr.manzana, m.x * C, m.y * C, C, C); continue; }
       jctx.fillStyle = '#ff5555'; jctx.beginPath(); jctx.arc(m.x * C + C / 2, m.y * C + C / 2 + 2, C * .32, 0, Math.PI * 2); jctx.fill();
       jctx.strokeStyle = '#55ff55'; jctx.lineWidth = 3; jctx.beginPath(); jctx.moveTo(m.x * C + C / 2, m.y * C + C * .28); jctx.lineTo(m.x * C + C * .62, m.y * C + C * .12); jctx.stroke();
     }
@@ -1159,8 +1162,9 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1
     });
     jctx.globalAlpha = 1;
     const h = V.cuerpo[0], d = V.dir;
+    if (spr.viborita) { jctx.clearRect(h.x * C, h.y * C, C, C); jctx.drawImage(spr.viborita, h.x * C - 4, h.y * C - 4, C + 8, C + 8); }
     jctx.fillStyle = '#000';
-    for (const s of [-1, 1]) {
+    for (const s of (spr.viborita ? [] : [-1, 1])) {
       const ex = h.x * C + C / 2 + d.x * 6 + (d.y ? s * 6 : 0), ey = h.y * C + C / 2 + d.y * 6 + (d.x ? s * 6 : 0);
       jctx.fillRect(ex - 2, ey - 2, 4, 4);
     }
@@ -1188,6 +1192,9 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1
   }
   async function correr(src, { eco = true, contar = true } = {}) {
     if (eco) decir(`${PROMPT}${src}`, 'ok');
+    // Gancho para la app: comandos extra (preguntar, crear sprite...). En el HTML suelto no existe.
+    const extraCmd = window.__comandoExtra && window.__comandoExtra(src);
+    if (extraCmd) { setCorriendo(true); try { await extraCmd; } catch (e) { mostrarError(e); } finally { setCorriendo(false); guardar(); } return; }
     src = src.replace(/^\s*borrar\s+regla\s+/i, 'borrar_regla ');
     let prog;
     try { prog = new Parser(tokenizar(src), new Set()).programa(); }
@@ -1260,6 +1267,9 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1
   document.getElementById('b-ayuda').addEventListener('click', () => { if (!corriendo) correr('ayuda'); entrada.focus(); });
   document.getElementById('b-limpiar').addEventListener('click', () => { if (!corriendo) correr('limpiar'); entrada.focus(); });
 
+  // Lo que usa la app para sumar comandos con AI (src/game/tortuga/portal-ai.ts).
+  window.__tortuga = { decir, decirHTML, chip, esc, poner, correr, guardar, dibujarJuego, sumarPuntos, tono, entrada, linea, get V() { return V; }, get extra() { return extra; } };
+
   // ---------- Arranque ----------
   cargar();
   dibujarTortuga();
@@ -1282,6 +1292,7 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1
     decirHTML(`Ahora te toca a vos. Escribí ${chip('ayuda')} y apretá Enter.`, 'tenue');
     decirHTML(`Hay comandos secretos. Para descubrirlos, cumplí los desafíos: ${chip('pista')}`, 'descubre');
     entrada.focus({ preventScroll: true });
+    window.__alArrancar && window.__alArrancar();
   })();
 })();
 </script>

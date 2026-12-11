@@ -114,13 +114,17 @@ Prototipo navegable de toda la introducción, con notas de diseño por escena: [
 - el último nivel tiene condiciones para pasar, o uno del medio no tiene;
 - un paso de una intro está vacío o una elección tiene menos de 2 opciones.
 
-## Lo que falta para que se vea en la app
+## Dónde se juega
 
-La definición ya está lista y la usan la progresión, el prompt y las herramientas. Falta del lado de la terminal (tarea T6):
-- reproducir `intro` con `MotorGuion` la primera vez que el chico llega al nivel;
-- mostrar el pedidómetro en vivo al escribir `preguntar`;
-- dibujar la tarjeta de regla propuesta con sus opciones y la tarjeta de repregunta;
-- comparar la predicción con lo que pasó y mandar el contador `predicciones`;
-- usar el límite de chispas (hoy `AI_MAX_MENSAJES_POR_DIA`) en la barra.
+Todo el recorrido se juega en la Terminal Tortuga (`terminal-tortuga/index.html`, que la app sirve en `/jugar/tortuga`). Cuando el chico tiene `modo:ai`, se le suma PORTAL ahí mismo con `src/game/tortuga/portal-ai.ts`, que lee la definición del nivel:
+- reproduce la `intro` la primera vez (y guarda el contador `intro:<id>` para no repetirla);
+- `preguntar` va a `/api/portal`, que devuelve la propuesta o la repregunta como tarjetas;
+- el pedidómetro se prende mientras el chico escribe `preguntar ...` o `crear sprite ...`;
+- `predigo 1` anota la predicción y suma el contador `predicciones`;
+- `crear sprite ...` dibuja con el AI Gateway (`AI_IMAGE_MODEL`), y `cargar imagen viborita` o `manzana` lo pone en el juego.
 
-Los niveles 0 a 5 siguen corriendo dentro de la Terminal Tortuga (HTML). Cada uno dice con `nivelTortuga` a qué nivel de la tortuga corresponde.
+Los docentes pueden saltar de nivel para probar con `ir_nivel 8` (o el id del nivel).
+
+Falta: comparar sola la predicción con lo que pasó al jugar, y usar `detective` (nivel 7) y los sonidos (nivel 9) desde la terminal.
+
+Los niveles 0 a 5 corren con los desafíos propios de la tortuga. Cada uno dice con `nivelTortuga` a qué nivel de la tortuga corresponde. Al escribir reglas en la viborita, la terminal suma el contador `reglas_viborita`, que es lo que abre el nivel 6.

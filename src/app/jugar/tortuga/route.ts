@@ -2,6 +2,13 @@ import { usuarioActual } from "@/lib/auth/dal";
 import { TORTUGA_HTML } from "@/game/tortuga/html";
 import { leerTortuga } from "@/game/tortuga/sync";
 import { CAPTURA } from "@/observabilidad/captura";
+import { and, asc, eq } from "drizzle-orm";
+import { db, schema } from "@/db";
+import { NIVELES, nivelPorId } from "@/game/levels";
+import { obtenerProgreso } from "@/game/progression";
+import { RECETA_DIBUJOS } from "@/game/pedidometro";
+import { PORTAL_AI } from "@/game/tortuga/portal-ai";
+import { cupoRestante } from "@/ai/limites";
 
 /** Para meter datos dentro de un <script> sin que un "</script>" los corte. */
 const json = (v: unknown) => JSON.stringify(v).replace(/</g, "\\u003c");
@@ -15,9 +22,34 @@ export async function GET(req: Request) {
   if (!usuario) return Response.redirect(new URL("/entrar", req.url), 307);
   const estado = await leerTortuga(usuario.id);
 
+  // Lo que necesita PORTAL dentro de la terminal, armado desde la definición del nivel.
+  const progreso = await obtenerProgreso(usuario.id);
+  const nivel = nivelPorId(progreso.nivel);
+  const contadores = ((progreso.estado as { contadores?: Record<string, number> }).contadores ?? {});
+  const misSprites = await db()
+    .select({ id: schema.assets.id, url: schema.assets.url, pedido: schema.assets.prompt })
+    .from(schema.assets)
+    .where(and(eq(schema.assets.usuarioId, usuario.id), eq(schema.assets.tipo, "sprite"), eq(schema.assets.estado, "listo")))
+    .orderBy(asc(schema.assets.creadoEn));
+  const chispas = await cupoRestante(usuario.id, "mensajes");
+  const app = {
+    nivel: nivel.id,
+    niveles: NIVELES.length,
+    rol: usuario.rol,
+    desbloqueos: progreso.desbloqueos,
+    pedidometro: nivel.ai?.pedidometro ?? null,
+    recetaDibujos: RECETA_DIBUJOS,
+    intro: nivel.intro && !contadores[`intro:${nivel.id}`] ? nivel.intro : null,
+    chispas: chispas.quedan,
+    chispasMax: chispas.limite,
+    misSprites,
+    vars: { nombre: usuario.nombreVisible },
+  };
+
   const datos = `<script>
 window.__ESTADO__ = ${json(estado)};
 window.__ROL__ = ${json(usuario.rol)};
+window.__APP__ = ${json(app)};
 (function () {
   var t = null, pendiente = null;
   function enviar() {
@@ -30,6 +62,7 @@ window.__ROL__ = ${json(usuario.rol)};
   document.addEventListener("visibilitychange", function () { if (document.visibilityState === "hidden") enviar(); });
 })();
 ${CAPTURA}
+${PORTAL_AI}
 </script>`;
 
   return new Response(TORTUGA_HTML.replace("<!--PORTAL_DATOS-->", datos), {

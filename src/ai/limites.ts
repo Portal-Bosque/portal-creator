@@ -35,3 +35,14 @@ export async function sumarTokens(usuarioId: string, entrada: number, salida: nu
       },
     });
 }
+
+/** Cuánto le queda hoy a un chico: son las "chispas" de PORTAL. */
+export async function cupoRestante(usuarioId: string, que: "mensajes" | "assets") {
+  const hoy = new Date().toISOString().slice(0, 10);
+  const [fila] = await db()
+    .select({ usados: schema.usoAi[que] })
+    .from(schema.usoAi)
+    .where(sql`${schema.usoAi.usuarioId} = ${usuarioId} and ${schema.usoAi.dia} = ${hoy}`);
+  const limite = LIMITES[que]();
+  return { usados: fila?.usados ?? 0, limite, quedan: Math.max(0, limite - (fila?.usados ?? 0)) };
+}
