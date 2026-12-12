@@ -1,0 +1,92 @@
+# Borra las branches de Neon que crea la integración de Vercel para cada preview.
+#
+# - Al cerrar o mergear un PR: borra la branch `preview/<rama-del-PR>`.
+# - A mano (Actions > Limpiar branches de Neon > Run workflow): borra todas las
+#   `preview/*` cuya rama ya no tiene un PR abierto. Con "solo_listar" en true
+#   (por defecto) solo muestra cuáles borraría.
+#
+# Nunca toca la branch principal (producción) ni branches protegidas.
+#
+# Necesita, en Settings > Secrets and variables > Actions del repo:
+#   - secreto  NEON_API_KEY     (Neon > Account settings > API keys)
+#   - variable NEON_PROJECT_ID  (Neon > Project settings > General)
+name: Limpiar branches de Neon
+
+on:
+  pull_request:
+    types: [closed]
+  workflow_dispatch:
+    inputs:
+      solo_listar:
+        description: "Solo mostrar qué borraría, sin borrar nada"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: limpiar-neon
+  cancel-in-progress: false
+
+jobs:
+  limpiar:
+    runs-on: ubuntu-latest
+    env:
+      NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+      NEON_PROJECT_ID: ${{ vars.NEON_PROJECT_ID }}
+      GH_TOKEN: ${{ github.token }}
+      EVENTO: ${{ github.event_name }}
+      RAMA_PR: ${{ github.head_ref }}
+      SOLO_LISTAR: ${{ inputs.solo_listar }}
+    steps:
+      - name: Revisar configuración
+        run: |
+          if [ -z "$NEON_API_KEY" ] || [ -z "$NEON_PROJECT_ID" ]; then
+            echo "::warning::Faltan NEON_API_KEY (secreto) o NEON_PROJECT_ID (variable). No se borra nada."
+            echo "SIN_CONFIG=1" >> "$GITHUB_ENV"
+          fi
+
+      - name: Borrar branches de preview
+        if: env.SIN_CONFIG != '1'
+        run: |
+          set -euo pipefail
+          API="https://console.neon.tech/api/v2/projects/$NEON_PROJECT_ID/branches"
+          AUTH=(-H "Authorization: Bearer $NEON_API_KEY" -H "Accept: application/json")
+
+          curl -fsS "${AUTH[@]}" "$API" > branches.json
+
+          # Candidatas: solo preview/*, nunca la principal ni protegidas.
+          jq -r '.branches[]
+                 | select(.default != true and .protected != true)
+                 | select(.name | startswith("preview/"))
+                 | [.id, .name] | @tsv' branches.json > candidatas.tsv
+
+          if [ "$EVENTO" = "pull_request" ]; then
+            BORRAR=$(awk -F'\t' -v n="preview/$RAMA_PR" '$2 == n' candidatas.tsv)
+            SOLO_LISTAR=false
+          else
+            gh api "repos/$GITHUB_REPOSITORY/pulls?state=open&per_page=100" \
+              --jq '.[].head.ref' | sed 's#^#preview/#' > abiertas.txt
+            # Línea fija para que awk funcione aunque no haya PRs abiertos.
+            echo "__ninguna__" >> abiertas.txt
+            BORRAR=$(awk -F'\t' 'NR==FNR { abierta[$0]=1; next } !($2 in abierta)' abiertas.txt candidatas.tsv)
+          fi
+
+          if [ -z "$BORRAR" ]; then
+            echo "No hay branches de preview para borrar."
+            exit 0
+          fi
+
+          echo "Branches de Neon a borrar:"
+          echo "$BORRAR" | cut -f2 | sed 's/^/  - /'
+          if [ "$SOLO_LISTAR" = "true" ]; then
+            echo "Solo listar: no se borró nada. Volvé a correrlo con solo_listar en false."
+            exit 0
+          fi
+
+          echo "$BORRAR" | while IFS=$'\t' read -r id nombre; do
+            echo "Borrando $nombre ($id)"
+            curl -fsS -X DELETE "${AUTH[@]}" "$API/$id" > /dev/null
+          done

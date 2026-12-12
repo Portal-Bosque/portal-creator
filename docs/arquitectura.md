@@ -174,7 +174,8 @@ Estado hoy: los sprites salen del AI Gateway (`proveedores/gateway.ts`), con el 
 1. En Vercel: crear el proyecto desde este repo y sumar **Neon** (Marketplace) y **Blob** (Storage). Eso crea `DATABASE_URL` y `BLOB_READ_WRITE_TOKEN`.
 2. Agregar `SESSION_SECRET` (`openssl rand -base64 32`) y, si se quiere, `AI_MODEL`. En Vercel, el AI Gateway autentica solo; en local hace falta `AI_GATEWAY_API_KEY`.
 3. Las migraciones se aplican solas en cada build (`scripts/migrar.mjs`, antes de `next build`). Si `PRIMER_DOCENTE_USUARIO` y `PRIMER_DOCENTE_PIN` están cargadas y no hay ningún docente, crea el primero.
-4. En local: `vercel env pull .env.local`, `npm install`, `npm run dev` y entrar en http://localhost:3000. Para crear otro docente a mano: `npm run crear-docente -- usuario Nombre 1234 "Clase 1"`.
+4. Branches de Neon de los previews: la integración crea una branch `preview/<rama>` por cada preview de Vercel, y el plan gratis tiene un límite. `.github/workflows/limpiar-neon.yml` la borra cuando el PR se cierra o se mergea, y se puede correr a mano desde Actions para borrar las que quedaron (con `solo_listar` primero). Necesita el secreto `NEON_API_KEY` y la variable `NEON_PROJECT_ID` en el repo.
+5. En local: `vercel env pull .env.local`, `npm install`, `npm run dev` y entrar en http://localhost:3000. Para crear otro docente a mano: `npm run crear-docente -- usuario Nombre 1234 "Clase 1"`.
 
 
 ## Observabilidad (panel docente)
