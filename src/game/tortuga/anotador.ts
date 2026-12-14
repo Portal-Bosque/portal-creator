@@ -180,10 +180,12 @@ export const ANOTADOR = String.raw`
   };
 
   var arranque = window.__alArrancar;
+  // El de PORTAL es async (puede reproducir la intro): la sugerencia sale cuando termina.
   window.__alArrancar = function () {
-    if (arranque) arranque();
-    var t = T();
-    t.decirHTML('Para anotar lo que aprendés: ' + t.chip('nota <lo que quieras recordar>') + ' o apretá F3.', 'tenue');
+    return Promise.resolve(arranque && arranque()).then(function () {
+      var t = T();
+      t.decirHTML('Para anotar lo que aprendés: ' + t.chip('nota <lo que quieras recordar>') + ' o apretá F3.', 'tenue');
+    });
   };
 })();
 `;
