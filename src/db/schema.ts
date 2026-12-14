@@ -208,3 +208,20 @@ export const usoAi = pgTable(
 
 export type Usuario = typeof usuarios.$inferSelect;
 export type Progreso = typeof progreso.$inferSelect;
+
+/** Anotador del chico: notas sueltas para acordarse de lo que vio en clase. Se conservan entre clases. */
+export const notas = pgTable(
+  "notas",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    usuarioId: uuid("usuario_id")
+      .notNull()
+      .references(() => usuarios.id, { onDelete: "cascade" }),
+    texto: text("texto").notNull(),
+    // Nivel del recorrido en el que estaba cuando la escribió (para ordenar el repaso por clase).
+    nivel: text("nivel"),
+    creadaEn: timestamp("creada_en").notNull().defaultNow(),
+    actualizadaEn: timestamp("actualizada_en").notNull().defaultNow(),
+  },
+  (t) => [index("notas_usuario_fecha_idx").on(t.usuarioId, t.creadaEn)],
+);

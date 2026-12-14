@@ -15,6 +15,13 @@
       "when": 1796995431844,
       "tag": "0001_observabilidad",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797260236667,
+      "tag": "0002_nebulous_hedge_knight",
+      "breakpoints": true
     }
   ]
 }

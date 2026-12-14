@@ -124,3 +124,12 @@ export async function terminalDeChico(usuarioId: string, dia: string): Promise<E
     };
   });
 }
+
+/** Las notas de un chico, de la más vieja a la más nueva (las ve su docente). */
+export async function notasDeChico(usuarioId: string) {
+  return db()
+    .select({ id: schema.notas.id, texto: schema.notas.texto, nivel: schema.notas.nivel, creadaEn: schema.notas.creadaEn })
+    .from(schema.notas)
+    .where(eq(schema.notas.usuarioId, usuarioId))
+    .orderBy(schema.notas.creadaEn);
+}

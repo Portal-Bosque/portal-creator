@@ -38,6 +38,9 @@ export default async function Docente() {
       <header className="flex justify-between items-center">
         <h1>PANEL DOCENTE · {docente.nombreVisible}</h1>
         <nav className="flex gap-3 opacity-80">
+          {/* Es una descarga de un route handler, no una página: <Link> no corresponde. */}
+          {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+          <a href="/api/notas/exportar?clase=1&formato=md">[notas de la clase .md]</a>
           <Link href="/jugar">[jugar]</Link>
           <form action={salir}>
             <button>[salir]</button>

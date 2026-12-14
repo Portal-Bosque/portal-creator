@@ -34,6 +34,7 @@ src/
     api/portal/            PORTAL: una respuesta por pedido (propone reglas o repregunta)
     api/assets/            `crear sprite ...` desde la terminal
     api/nivel/             Solo docentes: `ir_nivel N` para probar
+    api/notas/             Anotador: notas del chico (guardar, editar, borrar) y exportar a .md/.txt
     api/eventos/           Observabilidad: lo que el chico escribe y lo que la terminal responde
     api/cron/limpiar/      Borra eventos de más de 90 días (Vercel Cron)
   db/
@@ -131,6 +132,7 @@ El servidor es la fuente de verdad: la terminal solo avisa lo que pasó, y `prog
 | `conversaciones` / `mensajes` | Historial del asistente. Hoy sin uso (lo usaba el chat anterior a la tortuga); queda para la tarea T5. |
 | `assets` | Cada sprite, sonido o música generado, con su prompt y `version_de` para ver cómo iteró el pedido. |
 | `uso_ai` | Consumo por chico y por día: mensajes, tokens y assets. |
+| `notas` | Anotador del chico: texto libre y nivel en que lo escribió. Se conservan entre clases; el docente las ve en la ficha del chico y las exporta. |
 
 Migraciones: `npm run db:generate` después de cambiar `schema.ts`, y `npm run db:migrate` para aplicarlas.
 
