@@ -9,6 +9,7 @@ import { obtenerProgreso } from "@/game/progression";
 import { RECETA_DIBUJOS, RECETA_SONIDOS } from "@/game/pedidometro";
 import { PORTAL_AI } from "@/game/tortuga/portal-ai";
 import { datosTortuga } from "@/game/tortuga/datos";
+import { ANOTADOR } from "@/game/tortuga/anotador";
 import { cupoRestante } from "@/ai/limites";
 
 /** Para meter datos dentro de un <script> sin que un "</script>" los corte. */
@@ -95,6 +96,7 @@ window.__APP__ = ${json(app)};
 })();
 ${CAPTURA}
 ${PORTAL_AI}
+${ANOTADOR}
 </script>`;
 
   return new Response(TORTUGA_HTML.replace("<!--PORTAL_DATOS-->", datos), {
