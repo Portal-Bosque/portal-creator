@@ -67,6 +67,7 @@ portal-creator/
 | Cambiar cómo habla PORTAL o sus reglas de seguridad | `src/ai/prompts/base.ts` y `modos.ts` | probar en la app |
 | Cambiar comandos, desafíos o VIBORITA de la tortuga | `src/game/tortuga/terminal.html` | `npm run tortuga` (regenera `html.ts`) |
 | Cambiar comandos de PORTAL (`preguntar`, `crear sprite`...) | `src/game/tortuga/portal-ai.ts` | probar en la app |
+| Cambiar el anotador (`nota`, `notas`, F3, exportar) | `src/game/tortuga/anotador.ts` y `src/game/notas.ts` | `npm test` |
 | Cambiar las partes de un buen pedido | `src/game/pedidometro.ts` | `npm test` |
 | Sumar o cambiar un proveedor de sprites o sonidos | `src/assets/proveedores/` | ver [arquitectura](docs/arquitectura.md#servicios-de-assets) |
 | Cambiar el panel docente | `src/app/docente/` y `src/observabilidad/consultas.ts` | |
