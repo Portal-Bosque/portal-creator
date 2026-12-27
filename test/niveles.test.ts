@@ -8,7 +8,7 @@ import { datosTortuga } from "../src/game/tortuga/datos.ts";
 import { readFileSync } from "node:fs";
 import { RECORRIDOS, armarRecorrido, llavesEn } from "../src/game/recorridos/index.ts";
 import { MotorGuion } from "../src/game/guion/motor.ts";
-import { RECETA_REGLAS, medirPedido } from "../src/game/pedidometro.ts";
+import { RECETA_DIBUJOS, RECETA_REGLAS, medirPedido } from "../src/game/pedidometro.ts";
 
 test("el catálogo de niveles no tiene errores", () => {
   assert.deepEqual(validarCatalogo(CATALOGO, DESAFIOS), []);
@@ -104,4 +104,11 @@ test("el pedidómetro distingue un pedido vago de uno bueno", () => {
   assert.deepEqual(bueno.faltan, []);
   const sinCuanto = medirPedido("que sea más rápida cuando come", RECETA_REGLAS);
   assert.deepEqual(sinCuanto.faltan.map((p) => p.id), ["cuanto"]);
+});
+
+test("pedidómetro de dibujos reconoce pedidos reales de chicos", () => {
+  const faltan = (t: string) => medirPedido(t, RECETA_DIBUJOS).faltan.length;
+  assert.equal(faltan("un cowboy arriba de su caballo blanco estilo anime"), 0);
+  assert.equal(faltan("una nave triangular estilo anime"), 0);
+  assert.ok(faltan("un dibujo") >= 2);
 });

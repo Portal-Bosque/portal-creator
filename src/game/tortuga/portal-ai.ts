@@ -318,7 +318,10 @@ export const PORTAL_AI = String.raw`
     if (!tiene('herramienta:sprite')) { await portal('Todavía no sé dibujar. Seguí avanzando y vas a ver.'); return; }
     if (!pedido) { pista('Contame cómo es: [[crear sprite una viborita verde con anteojos, pixel art]]'); return; }
     var m = medir(pedido, A.recetaDibujos);
-    if (m.faltan.length >= 2) {
+    // Las pistas son una lista cerrada de palabras (no conocen "cowboy" ni "unicornio"): solo frenamos
+    // pedidos cortos (menos de 4 palabras) a los que además les faltan 2 o más partes.
+    var palabras = normalizar(pedido).trim().split(/\s+/).filter(Boolean).length;
+    if (palabras < 4 && m.faltan.length >= 2) {
       tarjeta('PEDIDÓMETRO', [m.partes.map(function (x) { return (x.on ? '■ ' : '□ ') + x.p.etiqueta; }).join('   ')]);
       await portal('Si me lo pedís así, voy a tener que adivinar mucho. ' + m.faltan[0].pregunta);
       pista('Volvé a escribir el pedido con más detalles. Tip: flecha arriba trae lo que escribiste.');

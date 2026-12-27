@@ -24,7 +24,7 @@ export const gatewaySprites: ProveedorAssets = {
         model: gateway.image(MODELO),
         prompt: estilo(prompt),
         size: "1024x1024",
-        providerOptions: { openai: { quality: "low", background: "transparent", output_format: "png" } },
+        providerOptions: { openai: { quality: "low", output_format: "png" } },
       });
       return { estado: "listo", datos: image.uint8Array.slice().buffer, contentType: image.mediaType || "image/png", extension: "png" };
     } catch (e) {
