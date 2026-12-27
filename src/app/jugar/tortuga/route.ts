@@ -22,6 +22,8 @@ const json = (v: unknown) => JSON.stringify(v).replace(/</g, "\\u003c");
 export async function GET(req: Request) {
   const usuario = await usuarioActual();
   if (!usuario) return Response.redirect(new URL("/entrar", req.url), 307);
+  // El login deja una marca de 10 minutos para que la terminal repita la demo de bienvenida; se consume acá.
+  const demoLogin = req.headers.get("cookie")?.includes("portal_demo=1") ?? false;
   const estado = await leerTortuga(usuario.id);
 
   // Lo que necesita PORTAL dentro de la terminal, armado desde la definición del nivel.
@@ -57,6 +59,7 @@ export async function GET(req: Request) {
     misSprites: deTipo("sprite"),
     misSonidos: deTipo("sonido"),
     misMusicas: deTipo("musica"),
+    demo: demoLogin,
     vars: { nombre: usuario.nombreVisible },
   };
 
@@ -100,6 +103,10 @@ ${ANOTADOR}
 </script>`;
 
   return new Response(TORTUGA_HTML.replace("<!--PORTAL_DATOS-->", datos), {
-    headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" },
+    headers: {
+      "content-type": "text/html; charset=utf-8",
+      "cache-control": "no-store",
+      ...(demoLogin ? { "set-cookie": "portal_demo=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax" } : {}),
+    },
   });
 }

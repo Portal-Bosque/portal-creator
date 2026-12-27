@@ -1203,6 +1203,7 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1
 
   // ---------- Bucle de la terminal ----------
   let buffer = '';
+  let demoActiva = false; // mientras se escribe la demo de bienvenida, el teclado no hace nada
   const historial = []; let hi = 0;
   function balance(s) { let b = 0; for (const t of s) { if (t === '[') b++; else if (t === ']') b--; } return b; }
   function setCorriendo(v) {
@@ -1245,7 +1246,7 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1
   entrada.addEventListener('keydown', e => {
     if (e.key === 'Enter') {
       e.preventDefault();
-      if (corriendo) return;
+      if (corriendo || demoActiva) return;
       const l = entrada.value;
       poner('');
       if (!l.trim() && !buffer) { decir(PROMPT, 'ok'); return; }
@@ -1305,11 +1306,27 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1
     ]) { decir(t || ' ', 'tenue'); await pausa(ms); }
     setCorriendo(false);
     decir('¡Hola! Le das órdenes a la tortuga escribiendo, y ella dibuja. Así:', 'ok');
-    const vel = T.vel; T.vel = 0;
-    await correr('avanzar 100', { contar: false });
-    await correr('derecha 90', { contar: false });
-    await correr('avanzar 60', { contar: false });
+    const vel = T.vel;
+    // La demo es lenta: se escribe cada orden y se ve moverse a la tortuga, para que se note qué dibuja
+    // cada una. En la app se muestra en cada login (lo marca el servidor); suelta, solo la primera vez.
+    // Si no, sale al toque.
+    const lenta = (window.__APP__ ? !!window.__APP__.demo : nivel === 0 && !stats.movs) && !quieto;
+    const pasosDemo = ['avanzar 100', 'derecha 90', 'avanzar 60'];
+    if (!lenta) T.vel = 0;
+    for (let i = 0; i < pasosDemo.length; i++) {
+      if (lenta) {
+        demoActiva = true; entrada.readOnly = true;
+        await pausa(500);
+        for (let k = 1; k <= pasosDemo[i].length; k++) { poner(pasosDemo[i].slice(0, k)); await pausa(90); }
+        await pausa(450);
+        poner('');
+        demoActiva = false; entrada.readOnly = false;
+        T.vel = Math.min(vel, 3);
+      }
+      await correr(pasosDemo[i], { contar: false });
+    }
     T.vel = vel; pintarEstado();
+    if (lenta) { await pausa(400); decirHTML(`Fueron 3 órdenes: ${chip('avanzar 100')}, ${chip('derecha 90')} y ${chip('avanzar 60')}. Cada una dibujó un pedazo.`, 'tenue'); }
     decirHTML(`Ahora te toca a vos. Escribí ${chip('ayuda')} y apretá Enter.`, 'tenue');
     decirHTML(`Hay comandos secretos. Para descubrirlos, cumplí los desafíos: ${chip('pista')}`, 'descubre');
     entrada.focus({ preventScroll: true });
