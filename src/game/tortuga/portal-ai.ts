@@ -380,6 +380,16 @@ export const PORTAL_AI = String.raw`
     filas.forEach(function (f) { t.decirHTML('<div class="ayuda-fila"><span>' + t.chip(f[0]) + '</span><span class="tenue">' + t.esc(f[1]) + '</span></div>'); });
   }
 
+  // Palabras de PORTAL que la tortuga usa para sugerir correcciones cuando el chico las escribe mal.
+  window.__palabrasExtra = function () {
+    var p = ['portal'];
+    if (tiene('modo:ai')) {
+      if (tiene('cmd:preguntar')) p.push('preguntar', 'chispas');
+      if (tiene('herramienta:sprite')) p.push('sprites');
+    }
+    return p;
+  };
+
   window.__comandoExtra = function (src) {
     if (esperandoIntro) { var r = esperandoIntro; esperandoIntro = null; r(src.trim()); return Promise.resolve(); }
     var m = src.trim().match(/^(\S+)\s*([\s\S]*)$/); if (!m) return null;
