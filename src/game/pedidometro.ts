@@ -61,19 +61,19 @@ export const RECETA_DIBUJOS: ParteDelPedido[] = [
   {
     id: "que",
     etiqueta: "QUÉ ES",
-    pistas: ["vibor", "manzana", "personaje", "fondo", "pared", "nave", "tortuga", "monstruo", "gato", "perro", "robot"],
+    pistas: ["vibor", "manzana", "personaje", "fondo", "pared", "nave", "tortuga", "monstruo", "gato", "perro", "robot", "dragon", "cowboy", "vaquero", "caballo", "caballero", "princesa", "pirata", "ninja", "mago", "bruja", "fantasma", "dinosaurio", "pajaro", "pez", "auto", "cohete", "arbol", "casa", "heroe", "persona", "chico", "chica", "animal", "mascota", "payaso", "zombi", "alien", "sirena", "unicornio"],
     pregunta: "¿Qué es lo que querés dibujar?",
   },
   {
     id: "como",
     etiqueta: "CÓMO ES",
-    pistas: ["verde", "rojo", "roja", "azul", "amarill", "negro", "blanco", "violeta", "grande", "chico", "chica", "con ", "ojos", "sombrero", "anteojos"],
+    pistas: ["verde", "rojo", "roja", "azul", "amarill", "negro", "blanco", "violeta", "grande", "chico", "chica", "con ", "ojos", "sombrero", "anteojos", "marron", "naranja", "rosa", "gris", "dorad", "plateado", "colores", "triangular", "redond", "cuadrad", "alas", "capa", "espada", "cola", "pelo", "peludo", "enorme", "gigante", "chiquito", "arriba", "sobre", "montado", "volando"],
     pregunta: "¿Cómo es? Decime un color o algo que tenga.",
   },
   {
     id: "estilo",
     etiqueta: "ESTILO",
-    pistas: ["pixel", "dibujito", "retro", "realista", "tierno", "feo", "gracioso", "8 bits", "simple"],
+    pistas: ["pixel", "dibujito", "retro", "realista", "tierno", "feo", "gracioso", "8 bits", "simple", "anime", "manga", "caricatura", "cartoon", "comic", "3d", "acuarela", "oscuro", "brillante", "neon", "kawaii", "futurista", "medieval", "estilo"],
     pregunta: "¿En qué estilo? ¿Pixel art, dibujito, retro?",
   },
 ];
