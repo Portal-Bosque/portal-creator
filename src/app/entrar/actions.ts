@@ -1,5 +1,6 @@
 "use server";
 
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { eq } from "drizzle-orm";
 import { db, schema } from "@/db";
@@ -39,6 +40,8 @@ export async function entrar(_prev: EstadoEntrar, form: FormData): Promise<Estad
     .set({ intentosFallidos: 0, bloqueadoHasta: null, ultimoIngreso: new Date() })
     .where(eq(schema.usuarios.id, u.id));
   await crearSesion({ usuarioId: u.id, rol: u.rol, v: u.versionSesion });
+  // Marca para que la terminal repita la demo de bienvenida (se consume en /jugar/tortuga).
+  (await cookies()).set("portal_demo", "1", { httpOnly: true, sameSite: "lax", path: "/", maxAge: 600 });
   redirect(u.rol === "docente" ? "/docente" : "/jugar");
 }
 
