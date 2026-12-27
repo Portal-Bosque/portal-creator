@@ -618,7 +618,7 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1
   }
 
   // ---------- Lexer ----------
-  class ErrorChico extends Error { constructor(msg, ej) { super(msg); this.ej = ej; } }
+  class ErrorChico extends Error { constructor(msg, ej, intro) { super(msg); this.ej = ej; this.intro = intro; } }
   class Parada extends Error {}
   const norm = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   function tokenizar(src) {
@@ -639,19 +639,77 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1
   }
 
   // ---------- Parser ----------
+  // ==TIPEO-INICIO== (bloque puro: lo evalúa test/tipeo.test.ts; usa norm, y recibe el contexto por parámetro)
+  // Distancia de edición que cuenta el intercambio de dos letras vecinas como un solo error (avnazar).
   function distancia(a, b) {
     const d = Array.from({ length: a.length + 1 }, (_, i) => [i]);
     for (let j = 1; j <= b.length; j++) d[0][j] = j;
-    for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++)
+    for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) {
       d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+    }
     return d[a.length][b.length];
   }
-  function sugerir(w) {
-    const cand = [...descubiertos].filter(k => k !== 'variable').concat([...vars.keys()], [...procs.keys()]);
-    let mejor = null, md = 3;
-    for (const c of cand) { const dd = distancia(w, c); if (dd < md) { md = dd; mejor = c; } }
+  // La palabra de la lista que más se le parece a w (o null). Cuantas menos letras, menos errores se perdonan.
+  function parecida(w, lista) {
+    w = norm(String(w));
+    const tope = w.length <= 3 ? 1 : w.length <= 6 ? 2 : 3;
+    let mejor = null, md = Infinity;
+    for (const c0 of lista) {
+      const c = norm(c0);
+      let d = distancia(w, c);
+      if (w.length >= 3 && c.length > w.length && c.startsWith(w)) d = Math.min(d, 1);
+      if (d <= tope && d < md) { md = d; mejor = c0; }
+    }
     return mejor;
   }
+  // Palabras que el chico puede probar (de otros idiomas o de la vida diaria) y la palabra real de la tortuga.
+  // No son comandos válidos: solo sirven para decirle cómo se escribe de verdad.
+  const SINONIMOS = {
+    caminar: 'avanzar', mover: 'avanzar', andar: 'avanzar', forward: 'avanzar', fd: 'avanzar', walk: 'avanzar', ir: 'avanzar',
+    back: 'retroceder', bk: 'retroceder', backward: 'retroceder', volver: 'retroceder',
+    right: 'derecha', rt: 'derecha', der: 'derecha', izq: 'izquierda', left: 'izquierda', lt: 'izquierda',
+    clear: 'limpiar', cls: 'limpiar', repeat: 'repetir', repite: 'repetir', if: 'si', loop: 'por_siempre', forever: 'por_siempre',
+    learn: 'aprender', teach: 'aprender', penup: 'levantar', pendown: 'bajar', speed: 'velocidad', wait: 'esperar', print: 'escribir', say: 'escribir',
+    hint: 'pista', comandos: 'ayuda', ayudame: 'ayuda', ayudar: 'ayuda', comando: 'ayuda', colour: 'color', pintar: 'color', colores: 'color'
+  };
+  // ctx: { CMDS, ALIAS, descubiertos, vars, procs, extra }. sig: texto de la palabra o número que sigue (o null); raw: lo que escribió.
+  // Devuelve siempre { msg, ej, intro, tipo } para armar un ErrorChico.
+  function entender(w, sig, raw, ctx) {
+    const { CMDS, ALIAS, descubiertos, vars, procs } = ctx;
+    const extra = ctx.extra || [];
+    const canon = x => ALIAS[x] || x;
+    const sabe = k => !CMDS[k] || descubiertos.has(k);
+    const propios = [...vars.keys(), ...procs.keys(), ...extra];
+    const cand = [...descubiertos].filter(k => k !== 'variable').concat(Object.keys(ALIAS).filter(a => sabe(ALIAS[a])), propios);
+    function resolver(x) {
+      if (SINONIMOS[x] && sabe(SINONIMOS[x])) return { cmd: SINONIMOS[x], tipo: 'sinonimo' };
+      if (CMDS[canon(x)] && sabe(canon(x))) return { cmd: canon(x), tipo: 'parecido' };
+      const p = parecida(x, cand);
+      return p ? { cmd: canon(norm(p)), tipo: 'parecido' } : null;
+    }
+    const ejemplo = (cmd, arg) => {
+      const c = CMDS[cmd];
+      if (!c) return arg ? `${cmd} ${arg}` : cmd;
+      if (arg && c.arg !== 'ninguno' && c.arg !== 'esp') return `${cmd} ${arg}`;
+      return c.ej;
+    };
+    let arg = sig, r = null;
+    const pegada = w.match(/^([a-z_]+?)(\d+)$/);
+    if (pegada) { r = resolver(pegada[1]); if (r) arg = pegada[2]; }
+    if (!r) r = resolver(w);
+    if (r) {
+      const msg = r.tipo === 'sinonimo'
+        ? `En esta terminal "${raw}" se dice ${r.cmd}.`
+        : `"${raw}" no es un comando, pero creo que quisiste escribir ${r.cmd}.`;
+      return { msg, ej: ejemplo(r.cmd, arg), intro: 'Escribilo así:', tipo: r.tipo };
+    }
+    const tengo = Object.keys(CMDS).filter(k => descubiertos.has(k) && !['variable', 'ayuda', 'pista', 'sonido'].includes(k));
+    const lista = tengo.slice(0, 5).join(', ');
+    const msg = `No conozco "${raw}".` + (lista ? ` Con lo que ya descubriste podés usar: ${lista}. Escribí ayuda para ver todos.` : ' Escribí ayuda para ver los comandos.');
+    return { msg, ej: tengo.length ? CMDS[tengo[0]].ej : null, intro: 'Probá con:', tipo: 'nada' };
+  }
+  // ==TIPEO-FIN==
 
   class Parser {
     constructor(toks, procsNuevos) { this.t = toks; this.i = 0; this.pn = procsNuevos; }
@@ -734,9 +792,10 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1
       if (procs.has(w) || this.pn.has(w)) return { t: 'llamar', n: w };
       if (vars.has(w)) throw new ErrorChico(`"${tk.raw}" es una de tus cajas y vale ${fmt(vars.get(w))}. Usala dentro de un comando:`, `avanzar ${tk.raw}`);
       if (SENSORES[w] || c) throw new ErrorChico(`"${tk.raw}" va adentro de otro comando.`, descubiertos.has(w) && CMDS[w] ? CMDS[w].ej : null);
-      const s = sugerir(w);
-      if (s) throw new ErrorChico(`No conozco "${tk.raw}". ¿Quisiste decir ${s}?`);
-      throw new ErrorChico(`No conozco "${tk.raw}". Escribí ayuda para ver los comandos.`);
+      const sg = this.ver();
+      const r = entender(w, sg && (sg.k === 'num' || sg.k === 'pal') ? sg.raw : null, tk.raw,
+        { CMDS, ALIAS, descubiertos, vars, procs, extra: window.__palabrasExtra ? window.__palabrasExtra() : [] });
+      throw new ErrorChico(r.msg, r.ej, r.intro);
     }
     expr(cond, ej, quien) {
       const p = this.ver();
@@ -917,7 +976,11 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1
       case 'izquierda': stats.movs++; return girar(-num(ev(s.a[0]), n));
       case 'color': {
         const c = s.a[0];
-        if (!(c in COLORES)) throw new ErrorChico(`No tengo el color "${c}". Tengo: ${Object.keys(COLORES).join(', ')}.`);
+        if (!(c in COLORES)) {
+          const p = parecida(c, Object.keys(COLORES));
+          if (p) throw new ErrorChico(`No tengo el color "${c}". ¿Quisiste decir ${p}?`, `color ${p}`, 'Escribilo así:');
+          throw new ErrorChico(`No tengo el color "${c}". Tengo: ${Object.keys(COLORES).join(', ')}.`, 'color amarillo');
+        }
         T.color = c; dibujarTortuga(); return;
       }
       case 'grosor': T.grosor = Math.max(1, Math.min(40, num(ev(s.a[0]), n))); return;
@@ -939,6 +1002,10 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1
       case 'ayuda': return mostrarAyuda(s.a[0]);
       case 'pista': return mostrarPista();
       case 'sonido':
+        if (s.a[0] && s.a[0] !== 'si' && s.a[0] !== 'no') {
+          const p = parecida(s.a[0], ['si', 'no']);
+          throw new ErrorChico(`No entiendo "${s.a[0]}". Para los pitidos escribí si o no.`, `sonido ${p || 'no'}`, p ? 'Escribilo así:' : 'Por ejemplo:');
+        }
         extra.sonido = s.a[0] !== 'no';
         decir(extra.sonido ? 'Pitidos prendidos.' : 'Pitidos apagados.', 'ok'); tono([[880, .08]]); guardar();
         return;
@@ -947,8 +1014,10 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1
         if (!f) { decir(`Formas que tenés: ${disp.join(', ')}`, 'ok'); return; }
         if (!disp.includes(f)) {
           const nv = nivelDe('forma', f);
-          decir(nv ? `La forma ${f} se gana en el nivel ${nv}.` : `No tengo la forma "${f}". Tenés: ${disp.join(', ')}.`, 'tenue');
-          return;
+          if (nv) { decir(`La forma ${f} se gana en el nivel ${nv}.`, 'tenue'); return; }
+          const p = parecida(f, disp);
+          if (p) throw new ErrorChico(`No tengo la forma "${f}". ¿Quisiste decir ${p}?`, `forma ${p}`, 'Escribilo así:');
+          throw new ErrorChico(`No tengo la forma "${f}". Tenés: ${disp.join(', ')}.`, `forma ${disp[0]}`);
         }
         T.forma = extra.forma = f; dibujarTortuga(); guardar(); return;
       }
@@ -957,8 +1026,10 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1
         if (!m) { decir(`Monitores que tenés: ${disp.join(', ')}`, 'ok'); return; }
         if (!disp.includes(m)) {
           const nv = nivelDe('monitor', m);
-          decir(nv ? `El monitor ${m} se gana en el nivel ${nv}.` : `No tengo el monitor "${m}". Tenés: ${disp.join(', ')}.`, 'tenue');
-          return;
+          if (nv) { decir(`El monitor ${m} se gana en el nivel ${nv}.`, 'tenue'); return; }
+          const p = parecida(m, disp);
+          if (p) throw new ErrorChico(`No tengo el monitor "${m}". ¿Quisiste decir ${p}?`, `monitor ${p}`, 'Escribilo así:');
+          throw new ErrorChico(`No tengo el monitor "${m}". Tenés: ${disp.join(', ')}.`, `monitor ${disp[0]}`);
         }
         extra.monitor = m; aplicarMonitor(m); dibujarTortuga(); dibujarGuia(); dibujarJuego(); guardar(); return;
       }
@@ -969,13 +1040,14 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1
         if (typeof a === 'number') return empezarDesafio(Math.floor(a));
         const porNombre = FIGURAS.findIndex(f => f.id === String(a));
         if (porNombre >= 0) return empezarDesafio(porNombre + 1);
-        decir(`No entiendo "${a}". Probá desafio 1 o desafio salir.`, 'error');
-        return;
+        const pa = parecida(a, ['salir', ...FIGURAS.map(f => f.id)]);
+        if (pa === 'salir') throw new ErrorChico(`No entiendo "${a}". ¿Quisiste decir salir?`, 'desafio salir', 'Escribilo así:');
+        if (pa) throw new ErrorChico(`No entiendo "${a}". ¿Quisiste decir ${pa}?`, `desafio ${pa}`, 'Escribilo así:');
+        throw new ErrorChico(`No entiendo "${a}". Para elegir un desafío escribí su número, y para terminar escribí salir.`, 'desafio 1');
       }
       case 'juego':
         if (s.a[0] === 'viborita' || !s.a[0]) return empezarJuego();
-        decir(`No encuentro el juego "${s.a[0]}". Por ahora está: viborita`, 'tenue');
-        return;
+        throw new ErrorChico(`No encuentro el juego "${s.a[0]}". Por ahora está: viborita.`, 'juego viborita', 'Escribilo así:');
       case 'desbloquear': {
         const hasta = s.a.length ? Math.max(0, Math.min(MAX_NIVEL, Math.floor(s.a[0]))) : MAX_NIVEL;
         subirNivel(hasta);
@@ -1001,8 +1073,10 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1
     if (tema && tema !== 'ayuda') {
       const k = tema === 'variables' && !descubiertos.has('variables') ? 'variable' : tema;
       if (CMDS[k] && descubiertos.has(k)) { decirHTML(`<div class="ayuda-fila"><span>${chip(CMDS[k].ej)}</span><span class="tenue">${esc(CMDS[k].d)}</span></div>`); return; }
-      decir(CMDS[k] ? 'Ese comando todavía es secreto. ¡Seguí explorando!' : `No conozco "${tema}".`, 'tenue');
-      return;
+      if (CMDS[k]) { decir('Ese comando todavía es secreto. ¡Seguí explorando!', 'tenue'); return; }
+      const p = parecida(tema, [...descubiertos].filter(x => x !== 'variable'));
+      if (p) throw new ErrorChico(`No conozco "${tema}". ¿Quisiste decir ${p}?`, `ayuda ${p}`, 'Escribilo así:');
+      throw new ErrorChico(`No conozco "${tema}". Escribí ayuda sola para ver todos los comandos.`, 'ayuda');
     }
     decir('COMANDOS QUE YA DESCUBRISTE (tocá uno para probarlo):', 'ok');
     for (const k of Object.keys(CMDS)) {
@@ -1239,7 +1313,7 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1
     }
   }
   function mostrarError(e) {
-    if (e instanceof ErrorChico) decirHTML(esc(e.message) + (e.ej ? ' Por ejemplo: ' + chip(e.ej) : ''), 'error');
+    if (e instanceof ErrorChico) decirHTML(esc(e.message) + (e.ej ? ' ' + (e.intro || 'Por ejemplo:') + ' ' + chip(e.ej) : ''), 'error');
     else { decir('Error general. Probá de nuevo.', 'error'); console.error(e); }
   }
 
